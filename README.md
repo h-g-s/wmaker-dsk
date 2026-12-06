@@ -16,10 +16,6 @@ it.
 
 ## What we're working on
 
-- **A more capable WINGs toolkit.** Better keyboard focus and copy-and-paste
-  support make WINGs applications easier to use. Several panels now scale
-  layout dimensions with the configured system font metrics, helping larger
-  fonts work well on high-density displays; coverage continues to expand.
 - **Multi-monitor plug and play.** Display hot-plug behavior and a dedicated
   monitor configuration tool make it easier to arrange and manage multiple
   screens.
@@ -28,39 +24,13 @@ it.
   sources and previews icons; dynamically generated menus can add application
   entries. Window Maker themes remain supported without adding unnecessary
   weight.
+- **A more capable WINGs toolkit.** Better keyboard focus and copy-and-paste
+  support make WINGs applications easier to use. Several panels now scale
+  layout dimensions with the configured system font metrics, helping larger
+  fonts work well on high-density displays; coverage continues to expand.
 - **The Window Maker experience.** Preserve its fast, lightweight workflow,
   distinctive look, and stability while making it more approachable for daily
   use.
-
-## WINGs in action
-
-These are direct screenshots from a small demo application built and run with
-the project's WINGs library. The same text field, buttons, popup, list, slider,
-progress bar, and color well are shown with `DefaultFontSize` set to 11 (the
-repository default), 14, and 17. The demo uses WINGs' font-metric layout
-helpers; applications need to use those helpers to scale their layouts.
-
-<table>
-  <thead>
-    <tr>
-      <th>DefaultFontSize = 11</th>
-      <th>DefaultFontSize = 14</th>
-      <th>DefaultFontSize = 17</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td><img src="docs/assets/wings-widgets-11.png" width="250" alt="WINGs widget gallery with DefaultFontSize set to 11"></td>
-      <td><img src="docs/assets/wings-widgets-14.png" width="318" alt="The same WINGs widget gallery with DefaultFontSize set to 14"></td>
-      <td><img src="docs/assets/wings-widgets-17.png" width="376" alt="The same WINGs widget gallery with DefaultFontSize set to 17"></td>
-    </tr>
-  </tbody>
-</table>
-
-The focus ring below is also captured from the running WINGs app: Tab moves it
-between the Details, Cancel, and Apply buttons.
-
-![WINGs keyboard focus ring moving between the Details, Cancel, and Apply buttons](docs/assets/wings-keyboard-focus.gif)
 
 ## Tools in action
 
@@ -98,6 +68,36 @@ WPrefs can configure startup commands, order, enabled state, priority, delay,
 and whether an already running application should be relaunched.
 
 ![WPrefs Autostart Preferences with ordered commands, priority, start delay, and relaunch settings](docs/assets/wmAutoStart.png)
+
+## WINGs in action
+
+These are direct screenshots from a small demo application built and run with
+the project's WINGs library. The same text field, buttons, popup, list, slider,
+progress bar, and color well are shown with `DefaultFontSize` set to 11 (the
+repository default), 14, and 17. The demo uses WINGs' font-metric layout
+helpers; applications need to use those helpers to scale their layouts.
+
+<table>
+  <thead>
+    <tr>
+      <th>DefaultFontSize = 11</th>
+      <th>DefaultFontSize = 14</th>
+      <th>DefaultFontSize = 17</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><img src="docs/assets/wings-widgets-11.png" width="250" alt="WINGs widget gallery with DefaultFontSize set to 11"></td>
+      <td><img src="docs/assets/wings-widgets-14.png" width="318" alt="The same WINGs widget gallery with DefaultFontSize set to 14"></td>
+      <td><img src="docs/assets/wings-widgets-17.png" width="376" alt="The same WINGs widget gallery with DefaultFontSize set to 17"></td>
+    </tr>
+  </tbody>
+</table>
+
+The focus ring below is also captured from the running WINGs app: Tab moves it
+between the Details, Cancel, and Apply buttons.
+
+![WINGs keyboard focus ring moving between the Details, Cancel, and Apply buttons](docs/assets/wings-keyboard-focus.gif)
 
 ## Build from source
 
