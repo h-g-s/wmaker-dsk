@@ -92,6 +92,13 @@ those sources and preview icons in the improved icon chooser.
   </tbody>
 </table>
 
+### Autostart applications
+
+WPrefs can configure startup commands, order, enabled state, priority, delay,
+and whether an already running application should be relaunched.
+
+![WPrefs Autostart Preferences with ordered commands, priority, start delay, and relaunch settings](docs/assets/wmAutoStart.png)
+
 ## Build from source
 
 wmaker-dsk uses the Autotools build system. See
