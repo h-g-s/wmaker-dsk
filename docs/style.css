@@ -208,6 +208,7 @@ h1 span {
 }
 
 .desktop-preview {
+  margin: 0;
   padding: 17px;
   border: 1px solid #ffffff36;
   border-radius: 12px;
@@ -215,213 +216,18 @@ h1 span {
   box-shadow: 0 25px 65px #143b3020;
 }
 
-.desktop-sky {
-  position: relative;
-  min-height: 365px;
-  overflow: hidden;
+.desktop-image {
+  display: block;
+  width: 100%;
+  height: auto;
   border: 1px solid #537d74;
   border-radius: 5px;
-  background:
-    radial-gradient(ellipse at 75% 4%, #87bcb0 0, transparent 39%),
-    linear-gradient(145deg, #173c3d 0%, #427c73 51%, #193e3e 100%);
 }
 
-.desktop-sky::before,
-.desktop-sky::after {
-  position: absolute;
-  right: -7%;
-  bottom: 56px;
-  left: -7%;
-  height: 102px;
-  border-radius: 50% 50% 0 0;
-  background: #a4c4a873;
-  content: "";
-  transform: rotate(-7deg);
-}
-
-.desktop-sky::after {
-  right: -14%;
-  bottom: 23px;
-  left: 28%;
-  height: 112px;
-  background: #10373680;
-  transform: rotate(6deg);
-}
-
-.desktop-window {
-  position: absolute;
-  z-index: 1;
-  overflow: hidden;
-  border: 1px solid #071f20;
-  border-radius: 3px;
-  background: #e7e8e2;
-  box-shadow: 0 14px 26px #09292855;
-}
-
-.window-back {
-  top: 54px;
-  right: 37px;
-  width: 52%;
-  opacity: 0.88;
-}
-
-.window-front {
-  top: 111px;
-  left: 43px;
-  width: 54%;
-}
-
-.window-title {
-  display: flex;
-  min-height: 29px;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 9px;
-  color: white;
-  background: linear-gradient(90deg, #2d5753, #57b59a);
-  font-family: var(--serif);
+.desktop-preview figcaption {
+  margin-top: 11px;
+  color: var(--muted);
   font-size: 12px;
-  font-weight: 700;
-  text-shadow: 0 1px #163332;
-}
-
-.window-controls {
-  font-family: Arial, sans-serif;
-  font-size: 11px;
-  letter-spacing: 3px;
-}
-
-.window-content {
-  min-height: 147px;
-  padding: 12px;
-  background: linear-gradient(130deg, #f8f8f2, #d3ded7);
-}
-
-.back-content {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 19px;
-}
-
-.fake-line {
-  display: block;
-  width: 87%;
-  height: 5px;
-  border-radius: 5px;
-  background: #9eb4aa;
-}
-
-.line-short {
-  width: 43%;
-}
-
-.line-medium {
-  width: 68%;
-}
-
-.menu-row {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  min-height: 28px;
-  padding: 2px 6px;
-  color: #233b3d;
-  font-size: 11px;
-}
-
-.menu-symbol {
-  width: 15px;
-  color: #368a77;
-  font-size: 14px;
-  text-align: center;
-}
-
-.selected {
-  color: white;
-  background: linear-gradient(90deg, #427d73, #64b49a);
-}
-
-.selected .menu-symbol {
-  color: white;
-}
-
-.menu-arrow {
-  margin-left: auto;
-  font-size: 19px;
-}
-
-.menu-rule {
-  height: 1px;
-  margin: 5px 4px;
-  background: #b6c6bd;
-}
-
-.dock {
-  position: absolute;
-  z-index: 2;
-  bottom: 20px;
-  left: 50%;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 7px 9px;
-  border: 1px solid #b8d5c661;
-  border-radius: 8px 8px 4px 4px;
-  background: #e2eee3d9;
-  box-shadow: 0 8px 22px #082a2855;
-  transform: translateX(-50%);
-}
-
-.dock-icon {
-  display: grid;
-  width: 32px;
-  height: 34px;
-  place-items: center;
-  border: 1px solid #ffffff8a;
-  border-radius: 5px 5px 3px 3px;
-  color: white;
-  box-shadow: 0 2px 4px #163a3738;
-  font-family: var(--serif);
-  font-size: 18px;
-  font-weight: 700;
-}
-
-.dock-blue {
-  background: linear-gradient(145deg, #668c96, #294853);
-}
-
-.dock-mint {
-  background: linear-gradient(145deg, #9dccae, #478b74);
-}
-
-.dock-sand {
-  background: linear-gradient(145deg, #dbc78f, #a27a45);
-}
-
-.dock-slate {
-  background: linear-gradient(145deg, #91a6a0, #4b6260);
-}
-
-.dock-cloud {
-  background: linear-gradient(145deg, #d1d9cb, #8ca497);
-  color: #46655a;
-}
-
-.dock-divider {
-  width: 1px;
-  height: 27px;
-  margin: 0 2px;
-  background: #78958a;
-}
-
-.desktop-caption {
-  position: absolute;
-  right: 12px;
-  bottom: 7px;
-  color: #e7f0e2b8;
-  font-size: 9px;
-  letter-spacing: 0.04em;
 }
 
 .principles {
@@ -665,21 +471,6 @@ h1 span {
 
   h1 {
     font-size: clamp(43px, 11vw, 60px);
-  }
-
-  .desktop-sky {
-    min-height: 310px;
-  }
-
-  .window-front {
-    top: 99px;
-    left: 23px;
-    width: 59%;
-  }
-
-  .window-back {
-    top: 42px;
-    right: 20px;
   }
 
   .principles {

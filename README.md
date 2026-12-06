@@ -12,6 +12,8 @@ Window Maker is an X11 window manager, not a complete desktop suite. wmaker-dsk
 builds on that focused foundation and improves the tools and interactions around
 it.
 
+![WPrefs.app's multi-monitor configuration tool](docs/assets/wmaker-dsk-screenshot.png)
+
 ## What we're working on
 
 - **A more capable WINGs toolkit.** Better keyboard focus and copy-and-paste
