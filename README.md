@@ -23,10 +23,11 @@ it.
 - **Multi-monitor plug and play.** Display hot-plug behavior and a dedicated
   monitor configuration tool make it easier to arrange and manage multiple
   screens.
-- **Desktop integration.** Window Maker can find icons in GTK icon themes,
-  supports themes, and can populate menus with dynamically discovered
-  applications. We want these familiar desktop conventions to work naturally
-  without adding unnecessary weight.
+- **Desktop integration.** WPrefs configures icon and pixmap search paths,
+  including GTK icon-theme search. The improved icon chooser searches across
+  sources and previews icons; dynamically generated menus can add application
+  entries. Window Maker themes remain supported without adding unnecessary
+  weight.
 - **The Window Maker experience.** Preserve its fast, lightweight workflow,
   distinctive look, and stability while making it more approachable for daily
   use.
@@ -70,6 +71,26 @@ between the Details, Cancel, and Apply buttons.
 ### Wallpaper selection
 
 ![WPrefs.app browsing wallpapers and previewing one for a display](docs/assets/wmWalpaper.png)
+
+### Icon discovery
+
+WPrefs can configure icon search paths and GTK icon-theme lookup, then search
+those sources and preview icons in the improved icon chooser.
+
+<table>
+  <thead>
+    <tr>
+      <th>Icon search paths</th>
+      <th>Icon chooser and previews</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><img src="docs/assets/wmsearchpath.png" width="440" alt="WPrefs Search Path Configuration with icon and pixmap paths and GTK icon-theme search enabled"></td>
+      <td><img src="docs/assets/wmIconChooser.png" width="440" alt="Improved WPrefs icon chooser showing icon sources, categories, and previews"></td>
+    </tr>
+  </tbody>
+</table>
 
 ## Build from source
 
