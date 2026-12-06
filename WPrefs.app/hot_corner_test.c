@@ -24,6 +24,21 @@ void SetObjectForKey(WMPropList *value, const char *key)
 	WMReleasePropList(name);
 }
 
+char *GetStringForKey(const char *key)
+{
+	WMPropList *value = GetObjectForKey(key);
+
+	return value ? WMGetFromPLString(value) : NULL;
+}
+
+void SetStringForKey(const char *value, const char *key)
+{
+	WMPropList *item = WMCreatePLString(value);
+
+	SetObjectForKey(item, key);
+	WMReleasePropList(item);
+}
+
 int GetIntegerForKey(const char *key)
 {
 	WMPropList *value = GetObjectForKey(key);
@@ -110,6 +125,9 @@ static void checkCorner(_Panel *panel, int corner)
 static void testPanel(WMScreen *screen)
 {
 	int sizes[] = { 11, 24, 32 };
+	const char *positions[] = {
+		"none", "center", "top", "bottom", "topleft", "topright", "bottomleft", "bottomright"
+	};
 	WMSize previous = { 0, 0 };
 	int previousImageWidth = 0;
 
@@ -124,6 +142,10 @@ static void testPanel(WMScreen *screen)
 		domain = WMCreatePLDictionary(NULL, NULL);
 		SetIntegerForKey(3, "HotCornerEdge");
 		SetBoolForKey(True, "HotCorners");
+		SetBoolForKey(True, "DontLinkWorkspaces");
+		SetBoolForKey(True, "CycleWorkspaces");
+		SetBoolForKey(False, "AdvanceToNewWorkspace");
+		SetStringForKey("bottomright", "WorkspaceNameDisplayPosition");
 		array = WMCreatePropListFromDescription("(one, None, three, four)");
 		assert(array);
 		SetObjectForKey(array, "HotCornerActions");
@@ -132,7 +154,7 @@ static void testPanel(WMScreen *screen)
 		WMReleaseFont(font);
 		window = WMCreateWindow(screen, "hotCornerTest");
 		WMRealizeWidget(window);
-		panel = (_Panel *)InitHotCornerShortcuts(window);
+		panel = (_Panel *)InitWorkspace(window);
 		assert(panel->common.callbacks.automaticLayout);
 		createPanel((Panel *)panel);
 		size = WMGetBoxMinimumSize(panel->common.box);
@@ -142,6 +164,17 @@ static void testPanel(WMScreen *screen)
 		checkBounds(WMWidgetView(panel->common.box));
 		assert(WMGetButtonSelected(panel->hcB));
 		assert(WMGetButtonSelected(panel->hcdelayB[1]));
+		assert(!WMGetButtonSelected(panel->workspace.linkB));
+		assert(WMGetButtonSelected(panel->workspace.cycleB));
+		assert(!WMGetButtonSelected(panel->workspace.newB));
+		assert(WMGetPopUpButtonSelectedItem(panel->workspace.positionP) == 7);
+		for (int position = 0; position < wlengthof(positions); position++) {
+			WMSetPopUpButtonSelectedItem(panel->workspace.positionP, position);
+			panel->common.callbacks.updateDomain((Panel *)panel);
+			assert(strcmp(GetStringForKey("WorkspaceNameDisplayPosition"), positions[position]) == 0);
+			assert(GetBoolForKey("HotCorners"));
+			assert(GetIntegerForKey("HotCornerEdge") == 3);
+		}
 		for (int corner = 0; corner < 4; corner++)
 			checkCorner(panel, corner);
 		assert(WMGetLabelImage(panel->icornerL[0])->width > previousImageWidth);
@@ -175,10 +208,18 @@ static void testPanel(WMScreen *screen)
 			assert(GetIntegerForKey("HotCornerEdge") == edge);
 		}
 		WMSetButtonSelected(panel->hcB, False);
+		WMSetButtonSelected(panel->workspace.linkB, True);
+		WMSetButtonSelected(panel->workspace.cycleB, False);
+		WMSetButtonSelected(panel->workspace.newB, True);
+		WMSetPopUpButtonSelectedItem(panel->workspace.positionP, 3);
 		WMSetTextFieldText(panel->hcactionsT[0], "wmaker-command --argument");
 		WMSetTextFieldText(panel->hcactionsT[2], NULL);
 		storeData(panel);
 		assert(!GetBoolForKey("HotCorners"));
+		assert(!GetBoolForKey("DontLinkWorkspaces"));
+		assert(!GetBoolForKey("CycleWorkspaces"));
+		assert(GetBoolForKey("AdvanceToNewWorkspace"));
+		assert(strcmp(GetStringForKey("WorkspaceNameDisplayPosition"), "bottom") == 0);
 		array = GetObjectForKey("HotCornerActions");
 		assert(WMGetPropListItemCount(array) == 4);
 		assert(strcmp(WMGetFromPLString(WMGetFromPLArray(array, 0)), "wmaker-command --argument") == 0);
@@ -194,6 +235,15 @@ static void testPanel(WMScreen *screen)
 		showData(panel);
 		text = WMGetTextFieldText(panel->hcactionsT[1]);
 		assert(strcmp(text, "WindowOverview") == 0);
+		wfree(text);
+		WMSetButtonSelected(panel->workspace.linkB, False);
+		WMSetButtonSelected(panel->hcB, True);
+		WMSetTextFieldText(panel->hcdelayT, "500");
+		panel->common.callbacks.undoChanges((Panel *)panel);
+		assert(WMGetButtonSelected(panel->workspace.linkB));
+		assert(!WMGetButtonSelected(panel->hcB));
+		text = WMGetTextFieldText(panel->hcdelayT);
+		assert(strcmp(text, "137") == 0);
 		wfree(text);
 		array = WMCreatePropListFromDescription("(one, (invalid), three, four)");
 		assert(array);
@@ -214,7 +264,7 @@ static void testPanel(WMScreen *screen)
 			WMResizeWidget(window, size.width + 4, size.height + 4);
 			checkBounds(WMWidgetView(panel->common.box));
 		}
-		WMRemoveNotificationObserver(panel);
+		panel->common.callbacks.prepareForClose((Panel *)panel);
 		WMDestroyWidget(window);
 		wfree(panel);
 		WMReleasePropList(domain);

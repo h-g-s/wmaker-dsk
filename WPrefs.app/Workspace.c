@@ -1,4 +1,4 @@
-/* Workspace.c- workspace options
+/* Workspace.c - workspace options
  *
  *  WPrefs - Window Maker Preferences Program
  *
@@ -20,240 +20,85 @@
 
 #include "WPrefs.h"
 #include "PanelLayout.h"
-#include <errno.h>
-#include <fcntl.h>
-#include <sys/wait.h>
-#include <unistd.h>
+#include "Workspace.h"
 
-typedef struct _Panel {
-	PanelRec common;
-
-	WMWidget *parent;
-
-	WMButton *linkB;
-	WMButton *cyclB;
-	WMButton *newB;
-	WMPopUpButton *posP;
-} _Panel;
-
-#define ICON_FILE	"workspace"
-
-#define DONT_LINK_FILE	"dontlinkworkspaces"
-#define CYCLE_FILE	"cycleworkspaces"
-#define ADVANCE_FILE	"advancetonewworkspace"
-#define WSNAME_FILE 	"workspacename"
-
-static char *WSNamePositions[] = {
-	"none",
-	"center",
-	"top",
-	"bottom",
-	"topleft",
-	"topright",
-	"bottomleft",
-	"bottomright"
+static const char *workspaceNamePositions[] = {
+	"none", "center", "top", "bottom", "topleft", "topright", "bottomleft", "bottomright"
 };
 
-static void showData(_Panel * panel)
+void WPrefsLoadWorkspace(WPrefsWorkspace *workspace)
 {
-	int i, idx;
-	char *str;
+	char *position = GetStringForKey("WorkspaceNameDisplayPosition");
+	int index = 1;
 
-	WMSetButtonSelected(panel->linkB, !GetBoolForKey("DontLinkWorkspaces"));
-
-	WMSetButtonSelected(panel->cyclB, GetBoolForKey("CycleWorkspaces"));
-
-	WMSetButtonSelected(panel->newB, GetBoolForKey("AdvanceToNewWorkspace"));
-
-	str = GetStringForKey("WorkspaceNameDisplayPosition");
-	if (!str)
-		str = "center";
-
-	idx = 1;		/* center */
-	for (i = 0; i < wlengthof(WSNamePositions); i++) {
-		if (strcasecmp(WSNamePositions[i], str) == 0) {
-			idx = i;
-			break;
+	WMSetButtonSelected(workspace->linkB, !GetBoolForKey("DontLinkWorkspaces"));
+	WMSetButtonSelected(workspace->cycleB, GetBoolForKey("CycleWorkspaces"));
+	WMSetButtonSelected(workspace->newB, GetBoolForKey("AdvanceToNewWorkspace"));
+	if (position) {
+		for (int i = 0; i < wlengthof(workspaceNamePositions); i++) {
+			if (strcasecmp(workspaceNamePositions[i], position) == 0) {
+				index = i;
+				break;
+			}
 		}
 	}
-	WMSetPopUpButtonSelectedItem(panel->posP, idx);
+	WMSetPopUpButtonSelectedItem(workspace->positionP, index);
 }
 
-static void launchMonitors(WMWidget *widget, void *data)
+void WPrefsStoreWorkspace(WPrefsWorkspace *workspace)
 {
-	int channel[2], error = 0;
-	pid_t pid;
-	ssize_t result;
-	const char *display = DisplayString(WMScreenDisplay(WMWidgetScreen(widget)));
+	int index = WMGetPopUpButtonSelectedItem(workspace->positionP);
 
-	(void)data;
-	if (pipe(channel) < 0) {
-		error = errno;
-		goto failed;
-	}
-	if (fcntl(channel[1], F_SETFD, FD_CLOEXEC) < 0) {
-		error = errno;
-		close(channel[0]);
-		close(channel[1]);
-		goto failed;
-	}
-	pid = fork();
-	if (pid == 0) {
-		pid_t child;
-
-		close(channel[0]);
-		child = fork();
-		if (child == 0) {
-			execl(MONITOR_EDITOR_PATH, "wmmonitors", "-display", display, (char *)NULL);
-			if (errno == ENOENT)
-				execlp("wmmonitors", "wmmonitors", "-display", display, (char *)NULL);
-		}
-		if (child < 0 || child == 0) {
-			error = errno;
-			do
-				result = write(channel[1], &error, sizeof(error));
-			while (result < 0 && errno == EINTR);
-		}
-		_exit(child > 0 ? 0 : 1);
-	}
-	close(channel[1]);
-	if (pid < 0) {
-		error = errno;
-		close(channel[0]);
-		goto failed;
-	}
-	while (waitpid(pid, NULL, 0) < 0 && errno == EINTR)
-		;
-	do
-		result = read(channel[0], &error, sizeof(error));
-	while (result < 0 && errno == EINTR);
-	if (result < 0)
-		error = errno;
-	close(channel[0]);
-	if (!error)
+	if (index < 0 || index >= wlengthof(workspaceNamePositions)) {
+		wwarning(_("invalid workspace name display position"));
 		return;
-failed:
-	{
-		char message[512];
-
-		snprintf(message, sizeof(message), _("Could not launch the monitor editor: %s"), strerror(error));
-		wwarning("%s", message);
-		WMRunAlertPanel(WMWidgetScreen(widget), NULL, _("Monitor Configuration"), message, _("OK"), NULL, NULL);
 	}
+	SetBoolForKey(!WMGetButtonSelected(workspace->linkB), "DontLinkWorkspaces");
+	SetBoolForKey(WMGetButtonSelected(workspace->cycleB), "CycleWorkspaces");
+	SetBoolForKey(WMGetButtonSelected(workspace->newB), "AdvanceToNewWorkspace");
+	SetStringForKey(workspaceNamePositions[index], "WorkspaceNameDisplayPosition");
 }
 
-static void createPanel(Panel * p)
+void WPrefsCreateWorkspace(WPrefsWorkspace *workspace, WMBox *column)
 {
-	_Panel *panel = (_Panel *) p;
-	WMScreen *scr = WMWidgetScreen(panel->parent);
-	WPrefsGroup navigation;
-	struct {
-		const char *image;
-		const char *text;
-		WMButton **button;
-	} options[] = {
-		{ CYCLE_FILE, _("Wrap to the first workspace from the last workspace"), &panel->cyclB },
-		{ DONT_LINK_FILE, _("Switch workspaces while dragging windows"), &panel->linkB },
-		{ ADVANCE_FILE, _("Automatically create new workspaces"), &panel->newB },
-		{ WSNAME_FILE, _("Position of workspace name display"), NULL }
-	};
+	WPrefsGroup navigation = WPrefsCreateGroup(column, _("Workspace Navigation"));
+	WPrefsGroup names;
+	WMLabel *label;
 	const char *positions[] = {
 		_("Disable"), _("Center"), _("Top"), _("Bottom"), _("Top/Left"),
 		_("Top/Right"), _("Bottom/Left"), _("Bottom/Right")
 	};
-	int i, j;
 
-	panel->common.box = WPrefsCreatePanelBox(panel->parent);
-	navigation = WPrefsCreateGroup(panel->common.box, _("Workspace Navigation"));
-	for (i = 0; i < wlengthof(options); i++) {
-		WMBox *row = WMCreateBox(navigation.content);
-		WMLabel *icon = WMCreateLabel(row);
-		WMPixmap *image;
-		WMSize iconSize;
+	_Static_assert(wlengthof_nocheck(positions) == wlengthof_nocheck(workspaceNamePositions),
+		       "workspace name position count mismatch");
 
-		WMSetBoxHorizontal(row, True);
-		WMSetLabelImagePosition(icon, WIPImageOnly);
-		CreateImages(scr, WMScreenRContext(scr), NULL, options[i].image, &image, NULL);
-		if (image) {
-			WMSetLabelImage(icon, image);
-			WMReleasePixmap(image);
-		}
-		iconSize = WMGetLabelPreferredSize(icon);
-		iconSize.width = WMAX(60, iconSize.width);
-		WMPackBoxSubview(row, icon, iconSize, False, 8);
-		if (options[i].button) {
-			WMButton *button = WMCreateSwitchButton(row);
+	workspace->cycleB = WMCreateSwitchButton(navigation.content);
+	WMSetButtonText(workspace->cycleB, _("Wrap between first and last"));
+	WMSetBalloonTextForView(_("Switch between the first and last workspaces when moving past either end."),
+				WMWidgetView(workspace->cycleB));
+	workspace->linkB = WMCreateSwitchButton(navigation.content);
+	WMSetButtonText(workspace->linkB, _("Switch while dragging windows"));
+	WMSetBalloonTextForView(_("Drag a window against a screen edge to move it to another workspace."),
+				WMWidgetView(workspace->linkB));
+	workspace->newB = WMCreateSwitchButton(navigation.content);
+	WMSetButtonText(workspace->newB, _("Create workspaces automatically"));
+	WMSetBalloonTextForView(_("Create a workspace when advancing beyond the last one."),
+				WMWidgetView(workspace->newB));
+	WPrefsPackButton(navigation.content, workspace->cycleB, 4);
+	WPrefsPackButton(navigation.content, workspace->linkB, 4);
+	WPrefsPackButton(navigation.content, workspace->newB, 0);
+	WPrefsPackGroup(column, &navigation, False, 8);
 
-			*options[i].button = button;
-			WMSetButtonText(button, options[i].text);
-			WPrefsPackButton(row, button, 0);
-		} else {
-			WMLabel *label = WMCreateLabel(row);
-
-			WMSetLabelText(label, options[i].text);
-			WPrefsPackLabel(row, label, 12);
-			panel->posP = WMCreatePopUpButton(row);
-			for (j = 0; j < wlengthof(positions); j++)
-				WMAddPopUpButtonItem(panel->posP, positions[j]);
-			WMPackBoxSubview(row, panel->posP, WMGetPopUpButtonPreferredSize(panel->posP), False, 0);
-		}
-		WMPackBoxSubview(navigation.content, row, WMGetBoxMinimumSize(row), False,
-				 i == wlengthof(options) - 1 ? 0 : 10);
-		WMMapSubwidgets(row);
-	}
-	WPrefsPackGroup(panel->common.box, &navigation, True, 0);
-
-	{
-		WPrefsGroup monitors = WPrefsCreateGroup(panel->common.box, _("Monitors"));
-		WMButton *button = WMCreateCommandButton(monitors.content);
-		WMLabel *label = WMCreateLabel(monitors.content);
-
-		WMSetLabelText(label, _("Arrange, enable, rotate and select the primary monitor."));
-		WPrefsPackLabel(monitors.content, label, 8);
-		WMSetButtonText(button, _("Configure Monitors..."));
-		WMSetButtonAction(button, launchMonitors, NULL);
-		WPrefsPackButton(monitors.content, button, 0);
-		WPrefsPackGroup(panel->common.box, &monitors, False, 0);
-		WMMapSubwidgets(monitors.content);
-	}
-
-	WMRealizeWidget(panel->common.box);
-	WMMapSubwidgets(panel->common.box);
-
-	showData(panel);
-}
-
-static void storeData(_Panel * panel)
-{
-	int tmp = WMGetPopUpButtonSelectedItem(panel->posP);
-
-	if (tmp < 0)
-		return;
-	SetBoolForKey(!WMGetButtonSelected(panel->linkB), "DontLinkWorkspaces");
-	SetBoolForKey(WMGetButtonSelected(panel->cyclB), "CycleWorkspaces");
-	SetBoolForKey(WMGetButtonSelected(panel->newB), "AdvanceToNewWorkspace");
-
-	SetStringForKey(WSNamePositions[tmp], "WorkspaceNameDisplayPosition");
-}
-
-Panel *InitWorkspace(WMWidget *parent)
-{
-	_Panel *panel;
-
-	panel = wmalloc(sizeof(_Panel));
-
-	panel->common.sectionName = _("Workspace Preferences");
-
-	panel->common.description = _("Workspace navigation features\n"
-			       "and workspace name display settings.");
-
-	panel->parent = parent;
-
-	panel->common.callbacks.createWidgets = createPanel;
-	panel->common.callbacks.automaticLayout = True;
-	panel->common.callbacks.updateDomain = storeData;
-
-	AddSection(panel, ICON_FILE);
-
-	return panel;
+	names = WPrefsCreateGroup(column, _("Workspace Name"));
+	label = WMCreateLabel(names.content);
+	WMSetLabelText(label, _("Display position:"));
+	WPrefsPackLabel(names.content, label, 4);
+	workspace->positionP = WMCreatePopUpButton(names.content);
+	WMSetBalloonTextForView(_("Choose where the workspace name appears when switching workspaces."),
+				WMWidgetView(workspace->positionP));
+	for (int i = 0; i < wlengthof(positions); i++)
+		WMAddPopUpButtonItem(workspace->positionP, positions[i]);
+	WMPackBoxSubview(names.content, workspace->positionP,
+			 WMGetPopUpButtonPreferredSize(workspace->positionP), False, 0);
+	WPrefsPackGroup(column, &names, False, 8);
 }
