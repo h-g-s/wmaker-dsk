@@ -17,9 +17,9 @@ it.
 ## What we're working on
 
 - **A more capable WINGs toolkit.** Better keyboard focus and copy-and-paste
-  support make WINGs applications easier to use. Larger font settings can help
-  on high-density displays; comprehensive widget scaling is still an area of
-  ongoing work.
+  support make WINGs applications easier to use. Several panels now scale
+  layout dimensions with the configured system font metrics, helping larger
+  fonts work well on high-density displays; coverage continues to expand.
 - **Multi-monitor plug and play.** Display hot-plug behavior and a dedicated
   monitor configuration tool make it easier to arrange and manage multiple
   screens.
@@ -30,6 +30,15 @@ it.
 - **The Window Maker experience.** Preserve its fast, lightweight workflow,
   distinctive look, and stability while making it more approachable for daily
   use.
+
+## WINGs in action
+
+The scale levels below are illustrative. In the application, panel dimensions
+follow the configured system font metrics.
+
+![WINGs controls shown at illustrative 100%, 125%, and 150% scale levels](docs/assets/wings-scaling.svg)
+
+![Animation of the keyboard focus ring moving between WINGs controls](docs/assets/wings-keyboard-focus.gif)
 
 ## Tools in action
 

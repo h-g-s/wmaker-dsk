@@ -334,6 +334,69 @@ h1 span {
   font-size: 11px;
 }
 
+.wings-showcase {
+  padding-top: 20px;
+}
+
+.wings-showcase .section-heading {
+  margin-bottom: 25px;
+}
+
+.scale-figure,
+.focus-figure {
+  margin: 0;
+}
+
+.scale-figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid #dce7df;
+  border-radius: 6px;
+  background: #f2f5f0;
+}
+
+.scale-figure figcaption,
+.focus-figure figcaption {
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.wings-focus {
+  display: grid;
+  grid-template-columns: 0.7fr 1.3fr;
+  align-items: center;
+  gap: 48px;
+  margin-top: 55px;
+}
+
+.focus-copy h3 {
+  margin-bottom: 12px;
+  font-family: var(--serif);
+  font-size: 30px;
+  font-weight: 500;
+  letter-spacing: -0.035em;
+}
+
+.focus-copy > p:last-child {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.focus-figure picture,
+.focus-figure img {
+  display: block;
+  width: 100%;
+}
+
+.focus-figure img {
+  height: auto;
+  border: 1px solid #c9d6ce;
+  border-radius: 6px;
+  box-shadow: 0 8px 26px #173a3017;
+}
+
 .tool-gallery {
   padding-top: 20px;
 }
@@ -481,6 +544,11 @@ h1 span {
   .features {
     grid-template-columns: 1fr;
     gap: 30px;
+  }
+
+  .wings-focus {
+    grid-template-columns: 1fr;
+    gap: 20px;
   }
 
   .section-heading > p:last-child {

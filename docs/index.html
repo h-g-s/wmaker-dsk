@@ -67,7 +67,7 @@
           <span class="feature-number">01</span>
           <h3>WINGs, more usable</h3>
           <p>Keyboard focus and copy-and-paste support improve everyday interaction with WINGs applications.</p>
-          <p class="feature-status">Font sizing can help on HiDPI screens. Broader widget scaling is still being improved.</p>
+          <p class="feature-status">Several WINGs panels now scale layout dimensions with the configured system font metrics.</p>
         </article>
         <article class="feature-card">
           <span class="feature-number">02</span>
@@ -81,6 +81,41 @@
           <p>GTK icon-theme discovery, Window Maker themes, and dynamically generated application menus help the desktop fit into a modern Linux system.</p>
           <p class="feature-status">More standards-friendly integration, without losing the lightweight feel.</p>
         </article>
+      </div>
+    </section>
+
+    <section class="wings-showcase section-wrap" aria-labelledby="wings-heading">
+      <div class="section-heading">
+        <p class="eyebrow">WINGs improvements</p>
+        <h2 id="wings-heading">Controls that grow with your text.</h2>
+        <p>WINGs panel layouts use system-font metrics to size their controls and spacing. These examples illustrate three scale levels; actual sizing follows the selected system font.</p>
+      </div>
+      <figure class="scale-figure">
+        <img
+          src="assets/wings-scaling.svg"
+          width="1200"
+          height="480"
+          alt="The same WINGs-style panel shown at illustrative 100%, 125%, and 150% scale levels">
+        <figcaption>Illustrative scale steps—not fixed settings in the application.</figcaption>
+      </figure>
+
+      <div class="wings-focus">
+        <div class="focus-copy">
+          <p class="eyebrow">Keyboard navigation</p>
+          <h3>See where focus is.</h3>
+          <p>Press Tab to move the visible focus ring between controls. Press Space to activate the focused button.</p>
+        </div>
+        <figure class="focus-figure">
+          <picture>
+            <source srcset="assets/wings-keyboard-focus.png" media="(prefers-reduced-motion: reduce)">
+            <img
+              src="assets/wings-keyboard-focus.gif"
+              width="720"
+              height="380"
+              alt="Animation showing the dashed keyboard focus ring moving from Browse to Cancel to Apply">
+          </picture>
+          <figcaption>Keyboard focus moving through a WINGs-style button group.</figcaption>
+        </figure>
       </div>
     </section>
 
