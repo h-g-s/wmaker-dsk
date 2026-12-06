@@ -97,7 +97,7 @@ static void testPanel(WMScreen *screen)
 {
 	int sizes[] = { 11, 24, 32 };
 	WMSize previous = { 0, 0 };
-	int previousMarker = 0, previousPreview = 0;
+	int previousMarker = 0;
 
 	for (int i = 0; i < 3; i++) {
 		WMFont *font = WMSystemFontOfSize(screen, sizes[i]);
@@ -115,6 +115,10 @@ static void testPanel(WMScreen *screen)
 		SetIntegerForKey(13, "ResizeIncrement");
 		SetBoolForKey(True, "OpaqueResize");
 		SetBoolForKey(True, "Attraction");
+		SetStringForKey("sloppy", "FocusMode");
+		SetStringForKey("manual", "ColormapMode");
+		SetIntegerForKey(137, "RaiseDelay");
+		SetBoolForKey(True, "IgnoreFocusClick");
 		window = WMCreateWindow(screen, "handlingTest");
 		WMRealizeWidget(window);
 		panel = (_Panel *)InitWindowHandling(window);
@@ -135,15 +139,17 @@ static void testPanel(WMScreen *screen)
 			checkBounds(WMWidgetView(panel->common.box));
 		}
 		assert(WMWidgetWidth(panel->porigW) > previousMarker);
-		assert(WMWidgetWidth(panel->opaqB) > previousPreview);
 		previousMarker = WMWidgetWidth(panel->porigW);
-		previousPreview = WMWidgetWidth(panel->opaqB);
 		assert(WMGetPopUpButtonSelectedItem(panel->placP) == 4);
 		assert(WMGetPopUpButtonSelectedItem(panel->dragmaxP) == 1);
 		assert(WMGetSliderValue(panel->resS) == 37);
 		assert(WMGetSliderValue(panel->resizeS) == 13);
 		assert(WMGetButtonSelected(panel->opaqresizeB));
 		assert(WMGetButtonSelected(panel->resrB));
+		assert(WMGetButtonSelected(panel->focus.kfocB[1]));
+		assert(WMGetButtonSelected(panel->focus.manB));
+		assert(WMGetButtonSelected(panel->focus.ignB));
+		assert(GetIntegerForKey("RaiseDelay") == 137);
 		for (int edge = 0; edge < 2; edge++) {
 			WMSetSliderValue(panel->hsli, edge ? WMGetSliderMaxValue(panel->hsli) : 0);
 			WMSetSliderValue(panel->vsli, edge ? WMGetSliderMaxValue(panel->vsli) : 0);
@@ -157,6 +163,18 @@ static void testPanel(WMScreen *screen)
 			}
 		}
 		storeData(panel);
+		assert(strcmp(GetStringForKey("FocusMode"), "sloppy") == 0);
+		assert(strcmp(GetStringForKey("ColormapMode"), "manual") == 0);
+		assert(GetIntegerForKey("RaiseDelay") == 137);
+		assert(GetBoolForKey("IgnoreFocusClick"));
+		WMPerformButtonClick(panel->focus.kfocB[0]);
+		panel->common.callbacks.updateDomain(panel);
+		assert(strcmp(GetStringForKey("FocusMode"), "manual") == 0);
+		assert(strcmp(GetStringForKey("WindowPlacement"), "smart") == 0);
+		assert(GetIntegerForKey("EdgeResistance") == 37);
+		assert(GetBoolForKey("OpaqueResize"));
+		WMPerformButtonClick(panel->focus.kfocB[1]);
+		panel->common.callbacks.updateDomain(panel);
 		origin = GetObjectForKey("WindowPlaceOrigin");
 		assert(atoi(WMGetFromPLString(WMGetFromPLArray(origin, 0))) == WMGetSliderMaxValue(panel->hsli));
 		assert(atoi(WMGetFromPLString(WMGetFromPLArray(origin, 1))) == WMGetSliderMaxValue(panel->vsli));
@@ -185,9 +203,15 @@ static void testPanel(WMScreen *screen)
 		assert(GetBoolForKey("OpaqueMove") && GetBoolForKey("OpaqueMoveResizeKeyboard"));
 		assert(GetBoolForKey("NoWindowOverIcons") && GetBoolForKey("NoWindowOverDock"));
 		WMSetSliderValue(panel->resS, 80);
+		WMPerformButtonClick(panel->focus.kfocB[0]);
+		WMPerformButtonClick(panel->focus.raisB[1]);
 		undo(panel);
 		assert(WMGetSliderValue(panel->resS) == 0);
+		assert(WMGetButtonSelected(panel->focus.kfocB[1]));
+		for (int j = 0; j < 5; j++)
+			assert(!WMGetButtonSelected(panel->focus.raisB[j]));
 		checkBounds(WMWidgetView(panel->common.box));
+		panel->common.callbacks.prepareForClose((Panel *)panel);
 		WMDestroyWidget(window);
 		wfree(panel);
 		WMReleasePropList(domain);

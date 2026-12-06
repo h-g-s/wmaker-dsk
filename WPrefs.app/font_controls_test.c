@@ -85,33 +85,37 @@ static void testFocusPanel(WMScreen *screen)
 	for (int i = 0; i < 3; i++) {
 		WMFont *font = WMSystemFontOfSize(screen, sizes[i]);
 		WMWindow *window;
-		_Panel *panel;
+		WPrefsFocus *panel;
+		WMBox *box;
 		WMSize size;
 
 		WMSetWidgetDefaultFont(screen, font);
-		WMReleaseFont(font);
 		SetStringForKey("clicktofocus", "FocusMode");
 		SetStringForKey("focusfollowsmouse", "ColormapMode");
 		SetIntegerForKey(137, "RaiseDelay");
 		window = WMCreateWindow(screen, "focusTest");
 		WMRealizeWidget(window);
-		panel = (_Panel *)InitFocus(window);
-		assert(panel->common.callbacks.automaticLayout);
-		createPanel((Panel *)panel);
-		size = WMGetBoxMinimumSize(panel->common.box);
+		panel = wmalloc(sizeof(*panel));
+		box = WPrefsCreatePanelBox(window);
+		WPrefsCreateFocus(panel, box, font);
+		WMReleaseFont(font);
+		WMRealizeWidget(box);
+		WMMapSubwidgets(box);
+		WPrefsLoadFocus(panel);
+		size = WMGetBoxMinimumSize(box);
 		assert(size.width > previous.width && size.height > previous.height);
 		previous = size;
 		WMResizeWidget(window, size.width + 4, size.height + 4);
-		checkFocusBounds(WMWidgetView(panel->common.box));
+		checkFocusBounds(WMWidgetView(box));
 		assert(WMGetButtonSelected(panel->kfocB[0]));
 		assert(WMGetButtonSelected(panel->autB));
 		for (int j = 0; j < 5; j++)
 			assert(!WMGetButtonSelected(panel->raisB[j]));
-		storeData(panel);
+		WPrefsStoreFocus(panel);
 		assert(GetIntegerForKey("RaiseDelay") == 137);
 		for (int j = 0; j < 5; j++) {
 			WMPerformButtonClick(panel->raisB[j]);
-			storeData(panel);
+			WPrefsStoreFocus(panel);
 			assert(GetIntegerForKey("RaiseDelay") == presets[j]);
 		}
 		WMSetTextFieldText(panel->raisT, "4321");
@@ -123,7 +127,7 @@ static void testFocusPanel(WMScreen *screen)
 		WMSetButtonSelected(panel->ignB, True);
 		WMSetButtonSelected(panel->newB, True);
 		WMSetButtonSelected(panel->craisB, True);
-		storeData(panel);
+		WPrefsStoreFocus(panel);
 		assert(GetIntegerForKey("RaiseDelay") == 4321);
 		assert(strcmp(GetStringForKey("FocusMode"), "sloppy") == 0);
 		assert(strcmp(GetStringForKey("ColormapMode"), "manual") == 0);

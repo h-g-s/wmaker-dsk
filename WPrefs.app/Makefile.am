@@ -49,6 +49,7 @@ WPrefs_SOURCES = \
 	Docks.c \
 	Expert.c \
 	Focus.c \
+	Focus.h \
 	FontSimple.c \
 	FontControls.c \
 	FontControls.h \
@@ -151,7 +152,7 @@ font_simple_test_LDADD = $(WPrefs_LDADD)
 font_controls_test_SOURCES = font_controls_test.c FontControls.c FontControls.h PanelLayout.c PanelLayout.h
 font_controls_test_CPPFLAGS = $(AM_CPPFLAGS) -DTEST_IMAGE_PATH=\"$(abs_srcdir)/tiff\"
 font_controls_test_LDADD = $(WPrefs_LDADD)
-window_handling_test_SOURCES = window_handling_test.c FontControls.c FontControls.h PanelLayout.c PanelLayout.h
+window_handling_test_SOURCES = window_handling_test.c Focus.c Focus.h FontControls.c FontControls.h PanelLayout.c PanelLayout.h
 window_handling_test_CPPFLAGS = $(AM_CPPFLAGS) -DTEST_IMAGE_PATH=\"$(abs_srcdir)/tiff\"
 window_handling_test_LDADD = $(WPrefs_LDADD)
 icons_test_SOURCES = icons_test.c FontControls.c FontControls.h PanelLayout.c PanelLayout.h

@@ -553,7 +553,6 @@ void Initialize(WMScreen * scr)
 
 	WMSetLabelText(WPrefs.statusL, _("Initializing configuration panels..."));
 
-	InitFocus(WPrefs.banner);
 	InitWindowHandling(WPrefs.banner);
 
 	InitIcons(WPrefs.banner);

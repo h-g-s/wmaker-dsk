@@ -21,11 +21,13 @@
 #include "WPrefs.h"
 #include "PanelLayout.h"
 #include "FontControls.h"
+#include "Focus.h"
 
 typedef struct _Panel {
 	PanelRec common;
 
 	WMWidget *parent;
+	WPrefsFocus focus;
 
 	WMFrame *placF;
 	WMPopUpButton *placP;
@@ -46,13 +48,11 @@ typedef struct _Panel {
 	WMButton *resrB;
 
 	WMFrame *maxiF;
-	WMLabel *maxiL;
 	WMButton *miconB;
 	WMButton *mdockB;
 
 	WMFrame *resizeF;
 	WMLabel *resizeL;
-	WMLabel *resizeTextL;
 	WMSlider *resizeS;
 
 	WMFrame *opaqF;
@@ -64,15 +64,7 @@ typedef struct _Panel {
 	WMPopUpButton *dragmaxP;
 } _Panel;
 
-#define ICON_FILE "whandling"
-
-#define OPAQUE_MOVE_PIXMAP "opaque"
-
-#define NON_OPAQUE_MOVE_PIXMAP "nonopaque"
-
-#define OPAQUE_RESIZE_PIXMAP "opaqueresize"
-
-#define NON_OPAQUE_RESIZE_PIXMAP "noopaqueresize"
+#define ICON_FILE "windowfocus"
 
 #define PLACEMENT_WINDOW_PIXMAP "smallwindow"
 
@@ -94,10 +86,10 @@ static const struct {
 	const char *db_value;
 	const char *label;
 } drag_maximized_window_options[] = {
-	{ "Move",            N_("...changes its position (normal behavior)") },
-	{ "RestoreGeometry", N_("...restores its unmaximized geometry")      },
-	{ "Unmaximize",      N_("...considers the window now unmaximized")   },
-	{ "NoMove",          N_("...does not move the window")               }
+	{ "Move",            N_("Move, keep maximized") },
+	{ "RestoreGeometry", N_("Restore previous size") },
+	{ "Unmaximize",      N_("Unmaximize, keep size") },
+	{ "NoMove",          N_("Do not move") }
 };
 
 static void sliderCallback(WMWidget * w, void *data)
@@ -243,6 +235,7 @@ static void showData(_Panel * panel)
 		WMPerformButtonClick(panel->resrB);
 	else
 		WMPerformButtonClick(panel->resaB);
+	WPrefsLoadFocus(&panel->focus);
 }
 
 static void storeData(_Panel * panel)
@@ -275,6 +268,7 @@ static void storeData(_Panel * panel)
 
 	SetIntegerForKey(WMGetSliderValue(panel->resizeS), "ResizeIncrement");
 	SetBoolForKey(WMGetButtonSelected(panel->resrB), "Attraction");
+	WPrefsStoreFocus(&panel->focus);
 
 	WMReleasePropList(arr);
 }
@@ -293,19 +287,6 @@ static WMPixmap *loadPreview(WMScreen *screen, const char *name)
 		wwarning(_("could not locate icon %s"), name);
 	}
 	return image;
-}
-
-static void createOpaqueButton(WMButton *button, WMFont *font, const char *normal, const char *selected)
-{
-	WMScreen *screen = WMWidgetScreen(button);
-	WMPixmap *image = loadPreview(screen, normal);
-	WMPixmap *altImage = loadPreview(screen, selected);
-
-	WPrefsSetPreviewButtonFont(button, font, image, altImage);
-	if (image)
-		WMReleasePixmap(image);
-	if (altImage)
-		WMReleasePixmap(altImage);
 }
 
 static void packValueSlider(WMBox *parent, WMSlider *slider, WMLabel *label, WMFont *font, int maximum)
@@ -381,6 +362,7 @@ static void createPlacement(_Panel *panel, WPrefsGroup *group, WMFont *font)
 
 	WMSetBoxHorizontal(row, True);
 	panel->placP = WMCreatePopUpButton(row);
+	WMSetBalloonTextForView(_("Choose how new windows are placed on screen."), WMWidgetView(panel->placP));
 	for (int i = 0; i < wlengthof(window_placements); i++)
 		WMAddPopUpButtonItem(panel->placP, _(window_placements[i].label));
 	WMPackBoxSubview(row, panel->placP, WMGetPopUpButtonPreferredSize(panel->placP), True, 8);
@@ -441,6 +423,8 @@ static void createPlacement(_Panel *panel, WPrefsGroup *group, WMFont *font)
 	width = WMAX(width, (int)size.width + 4);
 	height = WMAX(height, (int)size.height + 4);
 	panel->vsli = WMCreateSlider(panel->placementArea);
+	WMSetBalloonTextForView(_("Set the vertical origin for automatic window placement."),
+				WMWidgetView(panel->vsli));
 	WMSetSliderFont(panel->vsli, font);
 	size = WMGetSliderPreferredSize(panel->vsli);
 	WMSetSliderMinValue(panel->vsli, 0);
@@ -448,6 +432,8 @@ static void createPlacement(_Panel *panel, WPrefsGroup *group, WMFont *font)
 	WMSetSliderAction(panel->vsli, sliderCallback, panel);
 	panel->placementSliderSize = size.height;
 	panel->hsli = WMCreateSlider(panel->placementArea);
+	WMSetBalloonTextForView(_("Set the horizontal origin for automatic window placement."),
+				WMWidgetView(panel->hsli));
 	WMSetSliderFont(panel->hsli, font);
 	WMSetSliderMinValue(panel->hsli, 0);
 	WMSetSliderMaxValue(panel->hsli, swidth);
@@ -478,12 +464,14 @@ static void createPanel(Panel *p)
 	middle = WMCreateBox(top);
 	right = WMCreateBox(top);
 
-	placement = WPrefsCreateGroup(left, _("Window Placement"));
+	WPrefsCreateFocus(&panel->focus, left, font);
+
+	placement = WPrefsCreateGroup(middle, _("Window Placement"));
 	panel->placF = placement.frame;
 	WMSetBalloonTextForView(_("How to place windows when they are first put\n"
 				  "on screen."), WMWidgetView(panel->placF));
 	createPlacement(panel, &placement, font);
-	WPrefsPackGroup(left, &placement, True, 0);
+	WPrefsPackGroup(middle, &placement, True, 8);
 
 	resistance = WPrefsCreateGroup(middle, _("Edge Resistance"));
 	panel->resF = resistance.frame;
@@ -494,6 +482,8 @@ static void createPanel(Panel *p)
 	row = WMCreateBox(resistance.content);
 	WMSetBoxHorizontal(row, True);
 	panel->resS = WMCreateSlider(row);
+	WMSetBalloonTextForView(_("Set how strongly windows resist or attract to screen and window edges."),
+				WMWidgetView(panel->resS));
 	WMSetSliderMinValue(panel->resS, 0);
 	WMSetSliderMaxValue(panel->resS, 80);
 	WMSetSliderAction(panel->resS, resistanceCallback, panel);
@@ -501,23 +491,32 @@ static void createPanel(Panel *p)
 	packValueSlider(row, panel->resS, panel->resL, font, 80);
 	WMPackBoxSubview(resistance.content, row, WMGetBoxMinimumSize(row), False, 8);
 	WMMapSubwidgets(row);
-	panel->resaB = WMCreateRadioButton(resistance.content);
+	row = WMCreateBox(resistance.content);
+	WMSetBoxHorizontal(row, True);
+	panel->resaB = WMCreateRadioButton(row);
 	WMSetButtonText(panel->resaB, _("Resist"));
-	panel->resrB = WMCreateRadioButton(resistance.content);
+	WMSetBalloonTextForView(_("Resist crossing screen and window edges while moving."),
+				WMWidgetView(panel->resaB));
+	panel->resrB = WMCreateRadioButton(row);
 	WMSetButtonText(panel->resrB, _("Attract"));
+	WMSetBalloonTextForView(_("Attract moving windows to nearby screen and window edges."),
+				WMWidgetView(panel->resrB));
 	WMGroupButtons(panel->resrB, panel->resaB);
-	WPrefsPackButton(resistance.content, panel->resaB, 8);
-	WPrefsPackButton(resistance.content, panel->resrB, 0);
-	WPrefsPackGroup(middle, &resistance, False, 12);
+	WPrefsPackButton(row, panel->resaB, 8);
+	WPrefsPackButton(row, panel->resrB, 0);
+	WMPackBoxSubview(resistance.content, row, WMGetBoxMinimumSize(row), False, 0);
+	WMMapSubwidgets(row);
+	WPrefsPackGroup(middle, &resistance, False, 0);
 
-	resize = WPrefsCreateGroup(middle, _("Mod+Wheel"));
+	resize = WPrefsCreateGroup(right, _("Modifier + Wheel Resize"));
 	panel->resizeF = resize.frame;
-	panel->resizeTextL = WMCreateLabel(resize.content);
-	WMSetLabelText(panel->resizeTextL, _("Resize increment:"));
-	WPrefsPackLabel(resize.content, panel->resizeTextL, 8);
+	WMSetBalloonTextForView(_("Set the resize increment for Control+wheel (width) and\n"
+				  "modifier+wheel (height). Move left to turn it off."), WMWidgetView(panel->resizeF));
 	row = WMCreateBox(resize.content);
 	WMSetBoxHorizontal(row, True);
 	panel->resizeS = WMCreateSlider(row);
+	WMSetBalloonTextForView(_("Set the resize increment for Control+wheel (width) and\n"
+				  "modifier+wheel (height). Move left to turn it off."), WMWidgetView(panel->resizeS));
 	WMSetSliderMinValue(panel->resizeS, 0);
 	WMSetSliderMaxValue(panel->resizeS, 100);
 	WMSetSliderAction(panel->resizeS, resizeCallback, panel);
@@ -525,59 +524,65 @@ static void createPanel(Panel *p)
 	packValueSlider(row, panel->resizeS, panel->resizeL, font, 100);
 	WMPackBoxSubview(resize.content, row, WMGetBoxMinimumSize(row), False, 0);
 	WMMapSubwidgets(row);
-	WPrefsPackGroup(middle, &resize, True, 0);
+	WPrefsPackGroup(right, &resize, False, 8);
 
-	maximize = WPrefsCreateGroup(right, _("When maximizing..."));
+	maximize = WPrefsCreateGroup(right, _("Maximizing avoids"));
 	panel->maxiF = maximize.frame;
-	panel->maxiL = WMCreateLabel(maximize.content);
-	WMSetLabelText(panel->maxiL, _("...do not cover:"));
-	WPrefsPackLabel(maximize.content, panel->maxiL, 8);
-	panel->miconB = WMCreateSwitchButton(maximize.content);
-	WMSetButtonText(panel->miconB, _("Icons"));
-	panel->mdockB = WMCreateSwitchButton(maximize.content);
-	WMSetButtonText(panel->mdockB, _("The dock"));
-	WPrefsPackButton(maximize.content, panel->miconB, 8);
-	WPrefsPackButton(maximize.content, panel->mdockB, 0);
-	WPrefsPackGroup(right, &maximize, False, 12);
-
-	opaque = WPrefsCreateGroup(right, _("Opaque Move/Resize"));
-	panel->opaqF = opaque.frame;
-	WMSetBalloonTextForView(_("Whether the window contents or only a frame should\n"
-				  "be displayed during a move or resize.\n"), WMWidgetView(panel->opaqF));
-	row = WMCreateBox(opaque.content);
+	row = WMCreateBox(maximize.content);
 	WMSetBoxHorizontal(row, True);
-	panel->opaqB = WMCreateButton(row, WBTToggle);
-	createOpaqueButton(panel->opaqB, font, NON_OPAQUE_MOVE_PIXMAP, OPAQUE_MOVE_PIXMAP);
-	panel->opaqresizeB = WMCreateButton(row, WBTToggle);
-	createOpaqueButton(panel->opaqresizeB, font, NON_OPAQUE_RESIZE_PIXMAP, OPAQUE_RESIZE_PIXMAP);
-	WPrefsPackButton(row, panel->opaqB, 8);
-	WPrefsPackButton(row, panel->opaqresizeB, 0);
-	WMPackBoxSubview(opaque.content, row, WMGetBoxMinimumSize(row), False, 8);
+	panel->miconB = WMCreateSwitchButton(row);
+	WMSetButtonText(panel->miconB, _("Icons"));
+	WMSetBalloonTextForView(_("Keep maximized windows from covering icons."), WMWidgetView(panel->miconB));
+	panel->mdockB = WMCreateSwitchButton(row);
+	WMSetButtonText(panel->mdockB, _("Dock"));
+	WMSetBalloonTextForView(_("Keep maximized windows from covering the dock."), WMWidgetView(panel->mdockB));
+	WPrefsPackButton(row, panel->miconB, 8);
+	WPrefsPackButton(row, panel->mdockB, 0);
+	WMPackBoxSubview(maximize.content, row, WMGetBoxMinimumSize(row), False, 0);
 	WMMapSubwidgets(row);
+	WPrefsPackGroup(right, &maximize, False, 8);
+
+	opaque = WPrefsCreateGroup(right, _("Show window contents"));
+	panel->opaqF = opaque.frame;
+	WMSetBalloonTextForView(_("Show window contents instead of an outline while moving or resizing."),
+				WMWidgetView(panel->opaqF));
+	panel->opaqB = WMCreateSwitchButton(opaque.content);
+	WMSetButtonText(panel->opaqB, _("While moving"));
+	WMSetBalloonTextForView(_("Show window contents while moving with the mouse."),
+				WMWidgetView(panel->opaqB));
+	panel->opaqresizeB = WMCreateSwitchButton(opaque.content);
+	WMSetButtonText(panel->opaqresizeB, _("While resizing"));
+	WMSetBalloonTextForView(_("Show window contents while resizing with the mouse."),
+				WMWidgetView(panel->opaqresizeB));
 	panel->opaqkeybB = WMCreateSwitchButton(opaque.content);
-	WMSetButtonText(panel->opaqkeybB, _("by keyboard"));
-	WMSetBalloonTextForView(_("When selected, moving or resizing windows\n"
-				  "using keyboard shortcuts will also display its\n"
-				  "content instead of just a frame."), WMWidgetView(panel->opaqkeybB));
+	WMSetButtonText(panel->opaqkeybB, _("With keyboard"));
+	WMSetBalloonTextForView(_("Show window contents instead of an outline during keyboard moves and resizes."),
+				WMWidgetView(panel->opaqkeybB));
+	WPrefsPackButton(opaque.content, panel->opaqB, 4);
+	WPrefsPackButton(opaque.content, panel->opaqresizeB, 4);
 	WPrefsPackButton(opaque.content, panel->opaqkeybB, 0);
-	WPrefsPackGroup(right, &opaque, True, 0);
+	WPrefsPackGroup(right, &opaque, False, 8);
+
+	dragging = WPrefsCreateGroup(right, _("Drag maximized windows"));
+	panel->dragmaxF = dragging.frame;
+	panel->dragmaxP = WMCreatePopUpButton(dragging.content);
+	for (int i = 0; i < wlengthof(drag_maximized_window_options); i++)
+		WMAddPopUpButtonItem(panel->dragmaxP, _(drag_maximized_window_options[i].label));
+	WMSetBalloonTextForView(_("Choose what happens when dragging a maximized window."),
+				WMWidgetView(panel->dragmaxP));
+	WMPackBoxSubview(dragging.content, panel->dragmaxP,
+			 WMGetPopUpButtonPreferredSize(panel->dragmaxP), False, 0);
+	WPrefsPackGroup(right, &dragging, False, 0);
+
 	WMPackBoxSubview(top, left, WMGetBoxMinimumSize(left), True, 12);
 	WMPackBoxSubview(top, middle, WMGetBoxMinimumSize(middle), True, 12);
 	WMPackBoxSubview(top, right, WMGetBoxMinimumSize(right), True, 0);
-	WMPackBoxSubview(panel->common.box, top, WMGetBoxMinimumSize(top), True, 12);
+	WMPackBoxSubview(panel->common.box, top, WMGetBoxMinimumSize(top), True, 0);
 	WMMapSubwidgets(left);
 	WMMapSubwidgets(middle);
 	WMMapSubwidgets(right);
 	WMMapSubwidgets(top);
 
-	dragging = WPrefsCreateGroup(panel->common.box, _("Dragging a maximized window..."));
-	panel->dragmaxF = dragging.frame;
-	panel->dragmaxP = WMCreatePopUpButton(dragging.content);
-	for (int i = 0; i < wlengthof(drag_maximized_window_options); i++)
-		WMAddPopUpButtonItem(panel->dragmaxP, _(drag_maximized_window_options[i].label));
-	WMPackBoxSubview(dragging.content, panel->dragmaxP,
-			 WMGetPopUpButtonPreferredSize(panel->dragmaxP), False, 0);
-	WPrefsPackGroup(panel->common.box, &dragging, False, 0);
 	WMReleaseFont(font);
 	WMRealizeWidget(panel->common.box);
 	WMMapSubwidgets(panel->common.box);
@@ -589,16 +594,23 @@ static void undo(_Panel * panel)
 	showData(panel);
 }
 
+static void prepareForClose(Panel *p)
+{
+	_Panel *panel = (_Panel *)p;
+
+	WMRemoveNotificationObserver(&panel->focus);
+	WMRemoveNotificationObserver(panel);
+}
+
 Panel *InitWindowHandling(WMWidget *parent)
 {
 	_Panel *panel;
 
 	panel = wmalloc(sizeof(_Panel));
 
-	panel->common.sectionName = _("Window Handling Preferences");
+	panel->common.sectionName = _("Window Focus and Handling Preferences");
 
-	panel->common.description = _("Window handling options. Initial placement style\n"
-			       "edge resistance, opaque move etc.");
+	panel->common.description = _("Window focus, placement, movement, resizing and maximization.");
 
 	panel->parent = parent;
 
@@ -606,6 +618,7 @@ Panel *InitWindowHandling(WMWidget *parent)
 	panel->common.callbacks.automaticLayout = True;
 	panel->common.callbacks.updateDomain = storeData;
 	panel->common.callbacks.undoChanges = undo;
+	panel->common.callbacks.prepareForClose = prepareForClose;
 
 	AddSection(panel, ICON_FILE);
 

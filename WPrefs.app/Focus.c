@@ -21,35 +21,14 @@
 #include "WPrefs.h"
 #include "PanelLayout.h"
 #include "FontControls.h"
+#include "Focus.h"
 
-typedef struct _Panel {
-	PanelRec common;
+static const int raiseDelays[] = { 0, 10, 100, 350, 800 };
 
-	WMWidget *parent;
+_Static_assert(wlengthof_nocheck(raiseDelays) == wlengthof_nocheck(((WPrefsFocus *)0)->raisB),
+	       "raise delay count mismatch");
 
-	WMFrame *kfocF;
-	WMButton *kfocB[2];
-
-	WMFrame *cfocF;
-	WMButton *autB;
-	WMButton *manB;
-
-	WMFrame *raisF;
-	WMButton *raisB[5];
-	WMTextField *raisT;
-	WMLabel *raisL;
-
-	WMFrame *optF;
-	WMButton *ignB;
-	WMButton *newB;
-	WMButton *craisB;
-
-	char raiseDelaySelected;
-} _Panel;
-
-#define ICON_FILE	"windowfocus"
-
-static void showData(_Panel * panel)
+void WPrefsLoadFocus(WPrefsFocus *panel)
 {
 	char *str;
 	int i;
@@ -83,23 +62,14 @@ static void showData(_Panel * panel)
 	 /**/ i = GetIntegerForKey("RaiseDelay");
 	sprintf(buffer, "%i", i);
 	WMSetTextFieldText(panel->raisT, buffer);
-
-	switch (i) {
-	case 0:
-		WMPerformButtonClick(panel->raisB[0]);
-		break;
-	case 10:
-		WMPerformButtonClick(panel->raisB[1]);
-		break;
-	case 100:
-		WMPerformButtonClick(panel->raisB[2]);
-		break;
-	case 350:
-		WMPerformButtonClick(panel->raisB[3]);
-		break;
-	case 800:
-		WMPerformButtonClick(panel->raisB[4]);
-		break;
+	for (int j = 0; j < wlengthof(raiseDelays); j++)
+		WMSetButtonSelected(panel->raisB[j], False);
+	panel->raiseDelaySelected = 0;
+	for (int j = 0; j < wlengthof(raiseDelays); j++) {
+		if (i == raiseDelays[j]) {
+			WMPerformButtonClick(panel->raisB[j]);
+			break;
+		}
 	}
 
 	 /**/ WMSetButtonSelected(panel->ignB, GetBoolForKey("IgnoreFocusClick"));
@@ -108,7 +78,7 @@ static void showData(_Panel * panel)
 	WMSetButtonSelected(panel->craisB, GetBoolForKey("CirculateRaise"));
 }
 
-static void storeData(_Panel * panel)
+void WPrefsStoreFocus(WPrefsFocus *panel)
 {
 	char *str;
 	int i;
@@ -139,114 +109,108 @@ static void storeData(_Panel * panel)
 
 static void pushDelayButton(WMWidget * w, void *data)
 {
-	_Panel *panel = (_Panel *) data;
+	WPrefsFocus *panel = data;
+	char buffer[32];
 
-	panel->raiseDelaySelected = 1;
-	if (w == panel->raisB[0]) {
-		WMSetTextFieldText(panel->raisT, _("OFF"));
-	} else if (w == panel->raisB[1]) {
-		WMSetTextFieldText(panel->raisT, "10");
-	} else if (w == panel->raisB[2]) {
-		WMSetTextFieldText(panel->raisT, "100");
-	} else if (w == panel->raisB[3]) {
-		WMSetTextFieldText(panel->raisT, "350");
-	} else if (w == panel->raisB[4]) {
-		WMSetTextFieldText(panel->raisT, "800");
+	for (int i = 0; i < wlengthof(raiseDelays); i++) {
+		if (w == panel->raisB[i]) {
+			panel->raiseDelaySelected = 1;
+			if (raiseDelays[i]) {
+				snprintf(buffer, sizeof(buffer), "%d", raiseDelays[i]);
+				WMSetTextFieldText(panel->raisT, buffer);
+			} else {
+				WMSetTextFieldText(panel->raisT, _("OFF"));
+			}
+			break;
+		}
 	}
 }
 
 static void raiseTextChanged(void *observerData, WMNotification * notification)
 {
-	_Panel *panel = (_Panel *) observerData;
+	WPrefsFocus *panel = observerData;
 	int i;
 
 	/* Parameter not used, but tell the compiler that it is ok */
 	(void) notification;
 
 	if (panel->raiseDelaySelected) {
-		for (i = 0; i < 5; i++) {
+		for (i = 0; i < wlengthof(raiseDelays); i++) {
 			WMSetButtonSelected(panel->raisB[i], False);
 		}
 		panel->raiseDelaySelected = 0;
 	}
 }
 
-static void createPanel(Panel * p)
+void WPrefsCreateFocus(WPrefsFocus *panel, WMBox *column, WMFont *font)
 {
-	_Panel *panel = (_Panel *) p;
-	WMScreen *scr = WMWidgetScreen(panel->parent);
-	WMFont *font = WMDefaultSystemFont(scr);
+	WMScreen *scr = WMWidgetScreen(column);
 	WMColor *color = WMDarkGrayColor(scr);
 	WPrefsGroup input, colormap, delay, options;
-	WMBox *columns, *left, *right, *row;
+	WMBox *row;
 	int choiceWidth = 226 * WMAX(17, WMFontHeight(font)) / 17;
 	int i;
 
-	panel->common.box = WPrefsCreatePanelBox(panel->parent);
-	columns = WMCreateBox(panel->common.box);
-	WMSetBoxHorizontal(columns, True);
-	left = WMCreateBox(columns);
-	right = WMCreateBox(columns);
-
-    /***************** Input Focus Mode *****************/
-	input = WPrefsCreateGroup(left, _("Input Focus Mode"));
-	panel->kfocF = input.frame;
+	input = WPrefsCreateGroup(column, _("Keyboard Focus"));
 	panel->kfocB[0] = WMCreateRadioButton(input.content);
-	WMSetButtonText(panel->kfocB[0], _("Manual:  Click on the window to set "
-	                                   "keyboard input focus"));
+	WMSetButtonText(panel->kfocB[0], _("Click to focus"));
+	WMSetBalloonTextForView(_("Click a window to give it keyboard focus."), WMWidgetView(panel->kfocB[0]));
 	panel->kfocB[1] = WMCreateRadioButton(input.content);
 	WMGroupButtons(panel->kfocB[0], panel->kfocB[1]);
-	WMSetButtonText(panel->kfocB[1], _("Auto:  Set keyboard input focus to "
-	                                   "the window under the mouse pointer"));
+	WMSetButtonText(panel->kfocB[1], _("Focus follows pointer"));
+	WMSetBalloonTextForView(_("Give keyboard focus to the window under the pointer."),
+				WMWidgetView(panel->kfocB[1]));
 	for (i = 0; i < 2; i++)
 		WMPackBoxSubview(input.content, panel->kfocB[i],
-				 WMGetButtonPreferredSizeForWidth(panel->kfocB[i], choiceWidth), False, i ? 0 : 8);
-	WPrefsPackGroup(left, &input, False, 12);
+				 WMGetButtonPreferredSizeForWidth(panel->kfocB[i], choiceWidth), False, i ? 0 : 4);
+	WPrefsPackGroup(column, &input, False, 8);
 
-    /***************** Colormap Installation Mode ****************/
+	options = WPrefsCreateGroup(column, _("Focus Behavior"));
+	panel->ignB = WMCreateSwitchButton(options.content);
+	WMSetButtonText(panel->ignB, _("Ignore focus click"));
+	WMSetBalloonTextForView(_("Do not send the click used to focus a window to the application."),
+				WMWidgetView(panel->ignB));
+	panel->newB = WMCreateSwitchButton(options.content);
+	WMSetButtonText(panel->newB, _("Focus new windows"));
+	WMSetBalloonTextForView(_("Automatically focus newly opened windows."), WMWidgetView(panel->newB));
+	panel->craisB = WMCreateSwitchButton(options.content);
+	WMSetButtonText(panel->craisB, _("Raise when cycling windows"));
+	WMSetBalloonTextForView(_("Raise windows when switching focus with the keyboard."),
+				WMWidgetView(panel->craisB));
+	WMPackBoxSubview(options.content, panel->ignB,
+			 WMGetButtonPreferredSizeForWidth(panel->ignB, choiceWidth), False, 4);
+	WMPackBoxSubview(options.content, panel->newB,
+			 WMGetButtonPreferredSizeForWidth(panel->newB, choiceWidth), False, 4);
+	WMPackBoxSubview(options.content, panel->craisB,
+			 WMGetButtonPreferredSizeForWidth(panel->craisB, choiceWidth), False, 0);
+	WPrefsPackGroup(column, &options, False, 8);
 
-	colormap = WPrefsCreateGroup(left, _("Install colormap from the window..."));
-	panel->cfocF = colormap.frame;
-
-	WMSetBalloonTextForView(_("This option is for screens that can display only a limited number\n"
-	                          "of colors at a time, so they use an indexed table of colors (called\n"
-	                          "a ColorMap) that each application customizes for its needs, and\n"
-	                          "WindowMaker will set the global ColorMap dynamically from the\n"
-	                          "active application.\n"
-	                          "You can know the capability of your screen in WindowMaker's info\n"
-	                          "panel as the 'visual'."),
-	                        WMWidgetView(panel->cfocF));
-
-	panel->manB = WMCreateRadioButton(colormap.content);
-	WMSetButtonText(panel->manB, _("...that has the input focus"));
-
-	panel->autB = WMCreateRadioButton(colormap.content);
-	WMSetButtonText(panel->autB, _("...that's under the mouse pointer"));
-	WMGroupButtons(panel->manB, panel->autB);
-
-	WMPackBoxSubview(colormap.content, panel->manB,
-			 WMGetButtonPreferredSizeForWidth(panel->manB, choiceWidth), False, 8);
-	WMPackBoxSubview(colormap.content, panel->autB,
-			 WMGetButtonPreferredSizeForWidth(panel->autB, choiceWidth), False, 0);
-	WPrefsPackGroup(left, &colormap, True, 0);
-
-    /***************** Automatic window raise delay *****************/
-	delay = WPrefsCreateGroup(right, _("Automatic Window Raise Delay"));
-	panel->raisF = delay.frame;
+	delay = WPrefsCreateGroup(column, _("Automatic Raise Delay"));
+	WMSetBalloonTextForView(_("Raise a window after the pointer enters it when focus follows the pointer.\n"
+				  "Set the delay in milliseconds, or turn it off."), WMWidgetView(delay.frame));
 	row = WMCreateBox(delay.content);
 	WMSetBoxHorizontal(row, True);
 
-	for (i = 0; i < 5; i++) {
+	for (i = 0; i < wlengthof(raiseDelays); i++) {
+		char help[128];
+
 		panel->raisB[i] = WMCreateCustomButton(row, WBBStateChangeMask);
 		WPrefsSetClockButtonFont(panel->raisB[i], font, i);
+		if (raiseDelays[i])
+			snprintf(help, sizeof(help), _("Set the automatic raise delay to %d ms."), raiseDelays[i]);
+		else
+			snprintf(help, sizeof(help), "%s", _("Disable automatic raising."));
+		WMSetBalloonTextForView(help, WMWidgetView(panel->raisB[i]));
 		WMSetButtonAction(panel->raisB[i], pushDelayButton, panel);
 		if (i > 0)
 			WMGroupButtons(panel->raisB[0], panel->raisB[i]);
 		WMPackBoxSubview(row, panel->raisB[i], WMGetViewSize(WMWidgetView(panel->raisB[i])),
-				 False, i == 4 ? 12 : 2);
+				 False, i + 1 == wlengthof(raiseDelays) ? 12 : 2);
 	}
 
 	panel->raisT = WMCreateTextField(row);
+	WMSetBalloonTextForView(_("Automatic raise delay in milliseconds; 0 disables it.\n"
+				  "This applies when focus follows the pointer."), WMWidgetView(panel->raisT));
 	WMPackBoxSubview(row, panel->raisT, WMGetTextFieldPreferredSize(panel->raisT, 5), False, 8);
 	WMAddNotificationObserver(raiseTextChanged, panel, WMTextDidChangeNotification, panel->raisT);
 
@@ -257,58 +221,26 @@ static void createPanel(Panel * p)
 	WPrefsPackLabel(row, panel->raisL, 0);
 	WMPackBoxSubview(delay.content, row, WMGetBoxMinimumSize(row), False, 0);
 	WMMapSubwidgets(row);
-	WPrefsPackGroup(right, &delay, False, 12);
+	WPrefsPackGroup(column, &delay, False, 8);
 
-    /***************** Options ****************/
-	options = WPrefsCreateGroup(right, "");
-	panel->optF = options.frame;
+	colormap = WPrefsCreateGroup(column, _("Colormap Focus"));
+	{
+		const char *help = _("On indexed-color displays, choose which window supplies the colormap.");
 
-	panel->ignB = WMCreateSwitchButton(options.content);
-	WMSetButtonText(panel->ignB, _("Do not let applications receive the click used to focus windows"));
+		WMSetBalloonTextForView(help, WMWidgetView(colormap.frame));
+		panel->manB = WMCreateRadioButton(colormap.content);
+		WMSetButtonText(panel->manB, _("Focused window"));
+		WMSetBalloonTextForView(help, WMWidgetView(panel->manB));
+		panel->autB = WMCreateRadioButton(colormap.content);
+		WMSetButtonText(panel->autB, _("Window under pointer"));
+		WMSetBalloonTextForView(help, WMWidgetView(panel->autB));
+	}
+	WMGroupButtons(panel->manB, panel->autB);
+	WMPackBoxSubview(colormap.content, panel->manB,
+			 WMGetButtonPreferredSizeForWidth(panel->manB, choiceWidth), False, 4);
+	WMPackBoxSubview(colormap.content, panel->autB,
+			 WMGetButtonPreferredSizeForWidth(panel->autB, choiceWidth), False, 0);
+	WPrefsPackGroup(column, &colormap, False, 0);
 
-	panel->newB = WMCreateSwitchButton(options.content);
-	WMSetButtonText(panel->newB, _("Automatically focus new windows"));
-
-	panel->craisB = WMCreateSwitchButton(options.content);
-	WMSetButtonText(panel->craisB, _("Raise window when switching focus with keyboard"));
-
-	WMPackBoxSubview(options.content, panel->ignB,
-			 WMGetButtonPreferredSizeForWidth(panel->ignB, choiceWidth), False, 8);
-	WMPackBoxSubview(options.content, panel->newB,
-			 WMGetButtonPreferredSizeForWidth(panel->newB, choiceWidth), False, 8);
-	WMPackBoxSubview(options.content, panel->craisB,
-			 WMGetButtonPreferredSizeForWidth(panel->craisB, choiceWidth), False, 0);
-	WPrefsPackGroup(right, &options, True, 0);
-	WMPackBoxSubview(columns, left, WMGetBoxMinimumSize(left), True, 12);
-	WMPackBoxSubview(columns, right, WMGetBoxMinimumSize(right), True, 0);
-	WMPackBoxSubview(panel->common.box, columns, WMGetBoxMinimumSize(columns), True, 0);
-	WMMapSubwidgets(left);
-	WMMapSubwidgets(right);
-	WMMapSubwidgets(columns);
 	WMReleaseColor(color);
-	WMReleaseFont(font);
-
-	WMRealizeWidget(panel->common.box);
-	WMMapSubwidgets(panel->common.box);
-
-	showData(panel);
-}
-
-Panel *InitFocus(WMWidget *parent)
-{
-	_Panel *panel;
-
-	panel = wmalloc(sizeof(_Panel));
-
-	panel->common.sectionName = _("Window Focus Preferences");
-	panel->common.description = _("Keyboard focus switching policy and related options.");
-	panel->parent = parent;
-
-	panel->common.callbacks.createWidgets = createPanel;
-	panel->common.callbacks.automaticLayout = True;
-	panel->common.callbacks.updateDomain = storeData;
-
-	AddSection(panel, ICON_FILE);
-
-	return panel;
 }
