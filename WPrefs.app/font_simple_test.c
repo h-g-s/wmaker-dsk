@@ -108,6 +108,47 @@ static double pixelSize(const char *name)
 	return size;
 }
 
+static void testFontFamilyCollection(void)
+{
+	FcFontSet *set = FcFontSetCreate();
+	FontList list = { 0 };
+	FcPattern *pattern;
+
+	assert(set);
+	pattern = FcPatternCreate();
+	assert(FcPatternAddString(pattern, FC_FAMILY, (const FcChar8 *)"Zulu"));
+	assert(FcPatternAddInteger(pattern, FC_WEIGHT, FC_WEIGHT_BOLD));
+	assert(FcFontSetAdd(set, pattern));
+	pattern = FcPatternCreate();
+	assert(FcPatternAddString(pattern, FC_FAMILY, (const FcChar8 *)"alpha"));
+	assert(FcFontSetAdd(set, pattern));
+	pattern = FcPatternCreate();
+	assert(FcPatternAddString(pattern, FC_FAMILY, (const FcChar8 *)"zULU"));
+	assert(FcPatternAddInteger(pattern, FC_WEIGHT, FC_WEIGHT_NORMAL));
+	assert(FcPatternAddInteger(pattern, FC_SLANT, FC_SLANT_ITALIC));
+	assert(FcFontSetAdd(set, pattern));
+	pattern = FcPatternCreate();
+	assert(FcFontSetAdd(set, pattern));
+
+	collectFontFamilies(&list, set);
+	assert(list.familyn == 2);
+	assert(strcmp(list.families[0].name, "Zulu") == 0);
+	assert(list.families[0].stylen == 2);
+	assert(list.families[0].styles[0].weight == FC_WEIGHT_NORMAL);
+	assert(list.families[0].styles[0].slant == FC_SLANT_ITALIC);
+	assert(list.families[0].styles[1].weight == FC_WEIGHT_BOLD);
+	assert(strcmp(list.families[1].name, "alpha") == 0);
+	assert(list.families[1].styles[0].weight == FC_WEIGHT_MEDIUM);
+	assert(list.families[1].styles[0].width == FC_WIDTH_NORMAL);
+	assert(list.families[1].styles[0].slant == FC_SLANT_ROMAN);
+	for (int i = 0; i < list.familyn; i++) {
+		wfree(list.families[i].name);
+		wfree(list.families[i].styles);
+	}
+	wfree(list.families);
+	FcFontSetDestroy(set);
+}
+
 static void testPreviewCache(_Panel *panel)
 {
 	FontRow *row = &panel->rows[0];
@@ -180,6 +221,7 @@ int main(int argc, char **argv)
 	assert(mkdtemp(root));
 	assert(setenv("WMAKER_USER_ROOT", root, 1) == 0);
 	WMInitializeApplication("font_simple_test", &argc, argv);
+	testFontFamilyCollection();
 	display = XOpenDisplay(NULL);
 	assert(display);
 	XSetErrorHandler(xError);

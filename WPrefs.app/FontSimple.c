@@ -20,6 +20,7 @@
 
 #include "WPrefs.h"
 #include "PanelLayout.h"
+#include <ctype.h>
 #include <unistd.h>
 #include <fontconfig/fontconfig.h>
 #include <math.h>
@@ -234,12 +235,64 @@ static void addGenericFamily(FontList *fonts, const char *name)
 	}
 }
 
+static unsigned hashFamilyName(const void *key)
+{
+	const unsigned char *name = key;
+	unsigned hash = 5381;
+
+	while (*name)
+		hash = hash * 33 + tolower(*name++);
+	return hash;
+}
+
+static Bool equalFamilyNames(const void *a, const void *b)
+{
+	return strcasecmp(a, b) == 0;
+}
+
+static void collectFontFamilies(FontList *list, FcFontSet *fonts)
+{
+	const WMHashTableCallbacks callbacks = { hashFamilyName, equalFamilyNames, NULL, NULL };
+	WMHashTable *families = WMCreateHashTable(callbacks);
+
+	list->families = wmalloc(sizeof(FontFamily) * (fonts->nfont + 3));
+	for (int i = 0; i < fonts->nfont; i++) {
+		char *name;
+		int weight, slant, width;
+		FontFamily *family;
+
+		if (FcPatternGetString(fonts->fonts[i], FC_FAMILY, 0, (FcChar8 **)&name) != FcResultMatch)
+			continue;
+		if (FcPatternGetInteger(fonts->fonts[i], FC_WEIGHT, 0, &weight) != FcResultMatch)
+			weight = FC_WEIGHT_MEDIUM;
+		if (FcPatternGetInteger(fonts->fonts[i], FC_WIDTH, 0, &width) != FcResultMatch)
+			width = FC_WIDTH_NORMAL;
+		if (FcPatternGetInteger(fonts->fonts[i], FC_SLANT, 0, &slant) != FcResultMatch)
+			slant = FC_SLANT_ROMAN;
+
+		family = WMHashGet(families, name);
+		if (!family) {
+			family = &list->families[list->familyn++];
+			family->name = wstrdup(name);
+			WMHashInsert(families, family->name, family);
+		}
+		family->stylen++;
+		family->styles = wrealloc(family->styles, sizeof(FontStyle) * family->stylen);
+		family->styles[family->stylen - 1].weight = weight;
+		family->styles[family->stylen - 1].slant = slant;
+		family->styles[family->stylen - 1].width = width;
+	}
+	WMFreeHashTable(families);
+	qsort(list->families, list->familyn, sizeof(FontFamily), compare_family);
+	for (int i = 0; i < list->familyn; i++)
+		qsort(list->families[i].styles, list->families[i].stylen, sizeof(FontStyle), compare_styles);
+}
+
 static void lookup_available_fonts(_Panel * panel)
 {
 	FcPattern *pat = FcPatternCreate();
 	FcObjectSet *os;
 	FcFontSet *fonts;
-	FontFamily *family;
 
 	panel->fonts = wmalloc(sizeof(FontList));
 	os = FcObjectSetBuild(FC_FAMILY, FC_WEIGHT, FC_WIDTH, FC_SLANT, NULL);
@@ -247,54 +300,7 @@ static void lookup_available_fonts(_Panel * panel)
 	fonts = FcFontList(0, pat, os);
 
 	if (fonts) {
-		int i;
-
-		panel->fonts->families = wmalloc(sizeof(FontFamily) * (fonts->nfont + 3));
-
-		for (i = 0; i < fonts->nfont; i++) {
-			char *name;
-			int weight, slant, width;
-			int j, found;
-
-			if (FcPatternGetString(fonts->fonts[i], FC_FAMILY, 0, (FcChar8 **) & name) !=
-			    FcResultMatch)
-				continue;
-
-			if (FcPatternGetInteger(fonts->fonts[i], FC_WEIGHT, 0, &weight) != FcResultMatch)
-				weight = FC_WEIGHT_MEDIUM;
-
-			if (FcPatternGetInteger(fonts->fonts[i], FC_WIDTH, 0, &width) != FcResultMatch)
-				width = FC_WIDTH_NORMAL;
-
-			if (FcPatternGetInteger(fonts->fonts[i], FC_SLANT, 0, &slant) != FcResultMatch)
-				slant = FC_SLANT_ROMAN;
-
-			found = -1;
-			for (j = 0; j < panel->fonts->familyn && found < 0; j++)
-				if (strcasecmp(panel->fonts->families[j].name, name) == 0)
-					found = j;
-
-			if (found < 0) {
-				panel->fonts->families[panel->fonts->familyn++].name = wstrdup(name);
-				family = panel->fonts->families + panel->fonts->familyn - 1;
-				family->stylen = 0;
-				family->styles = NULL;
-			} else
-				family = panel->fonts->families + found;
-
-			family->stylen++;
-			family->styles = wrealloc(family->styles, sizeof(FontStyle) * family->stylen);
-			family->styles[family->stylen - 1].weight = weight;
-			family->styles[family->stylen - 1].slant = slant;
-			family->styles[family->stylen - 1].width = width;
-		}
-		qsort(panel->fonts->families, panel->fonts->familyn, sizeof(FontFamily), compare_family);
-
-		for (i = 0; i < panel->fonts->familyn; i++) {
-			qsort(panel->fonts->families[i].styles, panel->fonts->families[i].stylen,
-			      sizeof(FontStyle), compare_styles);
-		}
-
+		collectFontFamilies(panel->fonts, fonts);
 		FcFontSetDestroy(fonts);
 	}
 	if (os)
