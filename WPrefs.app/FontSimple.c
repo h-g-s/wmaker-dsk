@@ -110,7 +110,7 @@ typedef struct _Panel {
 	Bool pointerGrabbed, keyboardGrabbed;
 	PreviewEntry previewCache[PREVIEW_CACHE_SIZE];
 	unsigned long previewClock;
-	int previewSize;
+	int previewSize, rowHeight;
 } _Panel;
 
 #define ICON_FILE	"fonts"
@@ -1009,10 +1009,10 @@ static void createPanel(Panel *p)
 	const char *titles[] = { "", _("Family"), _("Style"), _("Size") };
 	int widths[4], rowHeight, headerHeight;
 
-	lookup_available_fonts(panel);
 	panel->common.box = WPrefsCreatePanelBox(panel->parent);
 	panel->previewSize = WMAX(24, WMFontHeight(font) * 3 / 4);
 	rowHeight = WMAX(WMFontHeight(font) + 12, panel->previewSize * 3 / 2 + 8);
+	panel->rowHeight = rowHeight;
 	headerHeight = WMFontHeight(font) + 8;
 	widths[0] = 0;
 	for (int i = 0; i < FONT_OPTION_COUNT; i++)
@@ -1064,10 +1064,19 @@ static void createPanel(Panel *p)
 	WMPackBoxSubview(panel->common.box, table, WMGetBoxMinimumSize(table), False, 0);
 	WMMapSubwidgets(table);
 	WMMapSubwidgets(panel->common.box);
-	createFamilyPopup(panel, rowHeight);
 	WMRealizeWidget(panel->common.box);
-	showData(panel);
 	WMReleaseFont(font);
+}
+
+static void showPanel(Panel *p)
+{
+	_Panel *panel = (_Panel *)p;
+
+	if (!panel->fonts) {
+		lookup_available_fonts(panel);
+		createFamilyPopup(panel, panel->rowHeight);
+		showData(panel);
+	}
 }
 
 static void hidePanel(Panel *p)
@@ -1079,6 +1088,8 @@ static void prepareForClose(Panel *p)
 {
 	_Panel *panel = (_Panel *)p;
 
+	if (!panel->fonts)
+		return;
 	closeFamilyPopup(panel);
 	W_DestroyView(panel->popup.view);
 	for (int i = 0; i < FONT_OPTION_COUNT; i++)
@@ -1104,6 +1115,7 @@ Panel *InitFontSimple(WMWidget *parent)
 	panel->common.description = _("Configure fonts for Window Maker titlebars, menus etc.");
 	panel->parent = parent;
 	panel->common.callbacks.createWidgets = createPanel;
+	panel->common.callbacks.showPanel = showPanel;
 	panel->common.callbacks.updateDomain = storeData;
 	panel->common.callbacks.hidePanel = hidePanel;
 	panel->common.callbacks.prepareForClose = prepareForClose;

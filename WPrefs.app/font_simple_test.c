@@ -228,6 +228,19 @@ int main(int argc, char **argv)
 	XSetErrorHandler(xError);
 	screen = WMCreateScreen(display, DefaultScreen(display));
 	domain = WMCreatePLDictionary(NULL, NULL);
+	{
+		WMWindow *window = WMCreateWindow(screen, "unvisitedFontTest");
+		_Panel *panel;
+
+		WMRealizeWidget(window);
+		panel = (_Panel *)InitFontSimple(window);
+		panel->common.callbacks.createWidgets((Panel *)panel);
+		assert(!panel->fonts && !panel->popup.view);
+		panel->common.callbacks.prepareForClose((Panel *)panel);
+		WMDestroyWidget(window);
+		wfree(panel);
+		drain(display);
+	}
 	for (int n = 0; n < 3; n++) {
 		WMFont *font = WMSystemFontOfSize(screen, sizes[n]);
 		WMWindow *window;
@@ -240,6 +253,7 @@ int main(int argc, char **argv)
 		WMReleaseFont(font);
 		for (int i = 0; i < 6; i++)
 			SetStringForKey(original, fontOptions[i].option);
+		SetStringForKey("serif:pixelsize=16", "WindowTitleFont");
 		SetStringForKey(missing, "MenuTitleFont");
 		SetStringForKey("sans serif:style=Bold:pixelsize=14:antialias=false", "MenuTextFont");
 		SetStringForKey("Sans:pixelsize=12", "IconTitleFont");
@@ -252,12 +266,25 @@ int main(int argc, char **argv)
 		assert((PanelRec *)registeredPanel == &panel->common);
 		assert(panel->common.callbacks.createWidgets);
 		panel->common.callbacks.createWidgets(registeredPanel);
+		assert(panel->common.callbacks.showPanel);
+		assert(!panel->fonts && !panel->popup.view);
+		for (int i = 0; i < FONT_OPTION_COUNT; i++)
+			assert(!panel->rows[i].name);
+		for (int i = 0; i < PREVIEW_CACHE_SIZE; i++)
+			assert(!panel->previewCache[i].font);
 		size = WMGetBoxMinimumSize(panel->common.box);
 		assert(size.width > previous.width && size.height > previous.height);
 		previous = size;
 		WMResizeWidget(window, size.width + 4, size.height + 4);
 		WMMapWidget(window);
 		drain(display);
+		SetStringForKey(original, "WindowTitleFont");
+		panel->common.callbacks.showPanel(registeredPanel);
+		{
+			WMSize initializedSize = WMGetBoxMinimumSize(panel->common.box);
+
+			assert(initializedSize.width == size.width && initializedSize.height == size.height);
+		}
 		bounds(WMWidgetView(panel->common.box));
 		assert(WMGetListNumberOfRows(panel->familyList) == panel->fonts->familyn);
 		assert(strcmp(panel->rows[0].name, original) == 0);
@@ -291,6 +318,16 @@ int main(int argc, char **argv)
 			assert(weight == FC_WEIGHT_NORMAL);
 			FcPatternDestroy(pattern);
 			assert(pixelSize(panel->rows[2].name) == 18);
+			{
+				char *changed = wstrdup(panel->rows[2].name);
+				FontList *fonts = panel->fonts;
+				WMView *popup = panel->popup.view;
+
+				panel->common.callbacks.showPanel(registeredPanel);
+				assert(panel->fonts == fonts && panel->popup.view == popup);
+				assert(strcmp(panel->rows[2].name, changed) == 0);
+				wfree(changed);
+			}
 		}
 		assert(strcmp(WMGetPopUpButtonItem(panel->rows[0].size,
 			WMGetPopUpButtonSelectedItem(panel->rows[0].size)), "17.5") == 0);
