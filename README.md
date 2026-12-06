@@ -33,12 +33,33 @@ it.
 
 ## WINGs in action
 
-The scale levels below are illustrative. In the application, panel dimensions
-follow the configured system font metrics.
+These are direct screenshots from a small demo application built and run with
+the project's WINGs library. The same text field, buttons, popup, list, slider,
+progress bar, and color well are shown with `DefaultFontSize` set to 11 (the
+repository default), 14, and 17. The demo uses WINGs' font-metric layout
+helpers; applications need to use those helpers to scale their layouts.
 
-![WINGs controls shown at illustrative 100%, 125%, and 150% scale levels](docs/assets/wings-scaling.svg)
+<table>
+  <thead>
+    <tr>
+      <th>DefaultFontSize = 11</th>
+      <th>DefaultFontSize = 14</th>
+      <th>DefaultFontSize = 17</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><img src="docs/assets/wings-widgets-11.png" width="300" alt="WINGs widget gallery with DefaultFontSize set to 11"></td>
+      <td><img src="docs/assets/wings-widgets-14.png" width="300" alt="The same WINGs widget gallery with DefaultFontSize set to 14"></td>
+      <td><img src="docs/assets/wings-widgets-17.png" width="300" alt="The same WINGs widget gallery with DefaultFontSize set to 17"></td>
+    </tr>
+  </tbody>
+</table>
 
-![Animation of the keyboard focus ring moving between WINGs controls](docs/assets/wings-keyboard-focus.gif)
+The focus ring below is also captured from the running WINGs app: Tab moves it
+between the Details, Cancel, and Apply buttons.
+
+![WINGs keyboard focus ring moving between the Details, Cancel, and Apply buttons](docs/assets/wings-keyboard-focus.gif)
 
 ## Tools in action
 

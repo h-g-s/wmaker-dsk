@@ -88,16 +88,35 @@
       <div class="section-heading">
         <p class="eyebrow">WINGs improvements</p>
         <h2 id="wings-heading">Controls that grow with your text.</h2>
-        <p>WINGs panel layouts use system-font metrics to size their controls and spacing. These examples illustrate three scale levels; actual sizing follows the selected system font.</p>
+        <p>These are direct screenshots from a small demo application built and run with WINGs. It uses WINGs' font-metric layout helpers; applications need to use those helpers for their layouts to scale with the system font.</p>
       </div>
-      <figure class="scale-figure">
-        <img
-          src="assets/wings-scaling.svg"
-          width="1200"
-          height="480"
-          alt="The same WINGs-style panel shown at illustrative 100%, 125%, and 150% scale levels">
-        <figcaption>Illustrative scale steps—not fixed settings in the application.</figcaption>
-      </figure>
+      <div class="scale-grid">
+        <figure class="scale-card">
+          <img
+            src="assets/wings-widgets-11.png"
+            width="631"
+            height="565"
+            alt="WINGs widget gallery with DefaultFontSize set to 11">
+          <figcaption>DefaultFontSize = 11 (repository default)</figcaption>
+        </figure>
+        <figure class="scale-card">
+          <img
+            src="assets/wings-widgets-14.png"
+            width="801"
+            height="707"
+            alt="The same WINGs widget gallery with DefaultFontSize set to 14">
+          <figcaption>DefaultFontSize = 14</figcaption>
+        </figure>
+        <figure class="scale-card">
+          <img
+            src="assets/wings-widgets-17.png"
+            width="948"
+            height="848"
+            alt="The same WINGs widget gallery with DefaultFontSize set to 17">
+          <figcaption>DefaultFontSize = 17</figcaption>
+        </figure>
+      </div>
+      <p class="scale-note">Each image shows the same real WINGs controls: text field, switch and radio buttons, popup, list, slider, progress bar, color well, and command buttons. Layout dimensions follow the selected font metrics, rather than a fixed zoom percentage.</p>
 
       <div class="wings-focus">
         <div class="focus-copy">
@@ -110,11 +129,11 @@
             <source srcset="assets/wings-keyboard-focus.png" media="(prefers-reduced-motion: reduce)">
             <img
               src="assets/wings-keyboard-focus.gif"
-              width="720"
-              height="380"
-              alt="Animation showing the dashed keyboard focus ring moving from Browse to Cancel to Apply">
+              width="631"
+              height="565"
+              alt="WINGs keyboard focus ring moving from Details to Cancel to Apply as Tab is pressed">
           </picture>
-          <figcaption>Keyboard focus moving through a WINGs-style button group.</figcaption>
+          <figcaption>Direct captures of keyboard focus moving through real WINGs buttons.</figcaption>
         </figure>
       </div>
     </section>
