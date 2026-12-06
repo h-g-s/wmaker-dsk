@@ -20,6 +20,7 @@
 
 #include "WPrefs.h"
 #include "PanelLayout.h"
+#include "Preferences.h"
 
 
 /* Possible choices to display window information during a resize */
@@ -41,7 +42,7 @@ static const struct {
 } move_display[] = {
 	{ "corner",   N_("Corner of screen") },
 	{ "center",   N_("Center of screen") },
-	{ "floating", N_("Center of resized window") },
+	{ "floating", N_("Center of moved window") },
 	{ "none",     N_("Disabled") }
 };
 
@@ -49,11 +50,16 @@ static const struct {
 static const struct {
 	const char *db_key;
 	const char *label;
+	const char *balloon_msg;
 } balloon_choices[] = {
-	{ "WindowTitleBalloons",       N_("incomplete window titles"), },
-	{ "MiniwindowTitleBalloons",   N_("miniwindow titles"), },
-	{ "AppIconBalloons",           N_("application/dock icons"), },
-	{ "HelpBalloons",              N_("internal help"), }
+	{ "WindowTitleBalloons", N_("Window titles"),
+	  N_("Show the full window title when it is truncated.") },
+	{ "MiniwindowTitleBalloons", N_("Miniwindow titles"),
+	  N_("Show the titles of minimized windows.") },
+	{ "AppIconBalloons", N_("App/dock icons"),
+	  N_("Show information about application and dock icons.") },
+	{ "HelpBalloons", N_("Inspector help"),
+	  N_("Show contextual help in the Window Maker window inspector.") }
 };
 
 static const struct {
@@ -62,21 +68,18 @@ static const struct {
 	const char *label;
 	const char *balloon_msg;
 } appicon_bouncing[] = {
-	{ "DoNotMakeAppIconsBounce",   False, N_("Disable AppIcon bounce"),
-	  N_("By default, the AppIcon bounces when the application is launched") },
+	{ "DoNotMakeAppIconsBounce",   False, N_("Disable bouncing"),
+	  N_("Disable application icon bouncing, including attention requests.") },
 
-	{ "BounceAppIconsWhenUrgent",  True,  N_("Bounce when the application wants attention"),
-	  NULL },
+	{ "BounceAppIconsWhenUrgent",  True,  N_("Bounce for attention"),
+	  N_("Bounce the application icon when the application requests attention.\n"
+	     "This has no effect when bouncing is disabled.") },
 
-	{ "RaiseAppIconsWhenBouncing", False, N_("Raise AppIcon when bouncing"),
-	  N_("Otherwise you will not see it bouncing if\nthere is a window in front of the AppIcon") }
+	{ "RaiseAppIconsWhenBouncing", False, N_("Raise while bouncing"),
+	  N_("Raise a bouncing application icon above windows.") }
 };
 
-typedef struct _Panel {
-	PanelRec common;
-
-	WMWidget *parent;
-
+struct WPrefsMiscPreferences {
 	WMPopUpButton *sizeP;
 
 	WMPopUpButton *posiP;
@@ -90,13 +93,11 @@ typedef struct _Panel {
 	WMButton *lrB;
 	WMButton *tbB;
 
-} _Panel;
-
-#define ICON_FILE	"ergonomic"
+};
 
 static void borderCallback(WMWidget * w, void *data)
 {
-	_Panel *panel = (_Panel *) data;
+	WPrefsMiscPreferences *panel = data;
 	char buffer[64];
 	int i;
 
@@ -118,7 +119,7 @@ static void borderCallback(WMWidget * w, void *data)
 	WMSetLabelText(panel->borderL, buffer);
 }
 
-static void showData(_Panel * panel)
+void WPrefsLoadMiscPreferences(WPrefsMiscPreferences *panel)
 {
 	char *str;
 	int x;
@@ -178,7 +179,7 @@ static void showData(_Panel * panel)
 		WMSetButtonSelected(panel->ballB[x], GetBoolForKey(balloon_choices[x].db_key));
 }
 
-static void storeData(_Panel * panel)
+void WPrefsStoreMiscPreferences(WPrefsMiscPreferences *panel)
 {
 	char *str;
 	Bool lr, tb;
@@ -214,51 +215,16 @@ static void storeData(_Panel * panel)
 		SetBoolForKey(WMGetButtonSelected(panel->ballB[i]), balloon_choices[i].db_key);
 }
 
-static void createPanel(Panel * p)
+WPrefsMiscPreferences *WPrefsCreateMiscPreferences(WMBox *left, WMBox *right, WMFont *font)
 {
-	_Panel *panel = (_Panel *) p;
-	WMScreen *screen = WMWidgetScreen(panel->parent);
-	WMFont *font = WMDefaultSystemFont(screen);
-	WMBox *columns, *left, *right, *row;
-	WPrefsGroup size, position, balloons, bouncing, border;
-	WMSize labelSize = wmksize(0, 0), current;
+	WPrefsMiscPreferences *panel = wmalloc(sizeof(*panel));
+	WMBox *row, *balloonColumns[2], *resizeRow, *moveRow;
+	WMLabel *resizeLabel, *moveLabel;
+	WPrefsGroup geometry, balloons, bouncing, border;
+	WMSize labelSize = wmksize(0, 0), geometryLabelSize, current;
 	int i;
 
-	panel->common.box = WPrefsCreatePanelBox(panel->parent);
-	columns = WMCreateBox(panel->common.box);
-	WMSetBoxHorizontal(columns, True);
-	left = WMCreateBox(columns);
-	right = WMCreateBox(columns);
-
-	size = WPrefsCreateGroup(left, _("Size Display"));
-	WMSetBalloonTextForView(_("The position or style of the window size\n"
-				  "display that's shown when a window is resized."), WMWidgetView(size.frame));
-
-	panel->sizeP = WMCreatePopUpButton(size.content);
-	for (i = 0; i < wlengthof(resize_display); i++)
-		WMAddPopUpButtonItem(panel->sizeP, _(resize_display[i].label));
-	WMPackBoxSubview(size.content, panel->sizeP, WMGetPopUpButtonPreferredSize(panel->sizeP), False, 0);
-	WPrefsPackGroup(left, &size, False, 12);
-
-	position = WPrefsCreateGroup(left, _("Position Display"));
-	WMSetBalloonTextForView(_("The position or style of the window position\n"
-				  "display that's shown when a window is moved."), WMWidgetView(position.frame));
-
-	panel->posiP = WMCreatePopUpButton(position.content);
-	for (i = 0; i < wlengthof(move_display); i++)
-		WMAddPopUpButtonItem(panel->posiP, _(move_display[i].label));
-	WMPackBoxSubview(position.content, panel->posiP, WMGetPopUpButtonPreferredSize(panel->posiP), False, 0);
-	WPrefsPackGroup(left, &position, False, 12);
-
-	balloons = WPrefsCreateGroup(right, _("Show balloon for..."));
-	for (i = 0; i < wlengthof(balloon_choices); i++) {
-		panel->ballB[i] = WMCreateSwitchButton(balloons.content);
-		WMSetButtonText(panel->ballB[i], _(balloon_choices[i].label));
-		WPrefsPackButton(balloons.content, panel->ballB[i], i + 1 == wlengthof(balloon_choices) ? 0 : 8);
-	}
-	WPrefsPackGroup(right, &balloons, False, 12);
-
-	bouncing = WPrefsCreateGroup(left, _("AppIcon bouncing"));
+	bouncing = WPrefsCreateGroup(left, _("Application Icon Bouncing"));
 	for (i = 0; i < wlengthof(appicon_bouncing); i++) {
 		panel->bounceB[i] = WMCreateSwitchButton(bouncing.content);
 		WMSetButtonText(panel->bounceB[i], _(appicon_bouncing[i].label));
@@ -267,14 +233,79 @@ static void createPanel(Panel * p)
 		if (appicon_bouncing[i].balloon_msg)
 			WMSetBalloonTextForView(_(appicon_bouncing[i].balloon_msg),
 			                        WMWidgetView(panel->bounceB[i]));
-		WPrefsPackButton(bouncing.content, panel->bounceB[i], i + 1 == wlengthof(appicon_bouncing) ? 0 : 8);
+		WPrefsPackButton(bouncing.content, panel->bounceB[i], i + 1 == wlengthof(appicon_bouncing) ? 0 : 4);
 	}
-	WPrefsPackGroup(left, &bouncing, True, 0);
+	WPrefsPackGroup(left, &bouncing, False, 0);
+
+	balloons = WPrefsCreateGroup(right, _("Show balloons for"));
+	row = WMCreateBox(balloons.content);
+	WMSetBoxHorizontal(row, True);
+	balloonColumns[0] = WMCreateBox(row);
+	balloonColumns[1] = WMCreateBox(row);
+	for (i = 0; i < wlengthof(balloon_choices); i++) {
+		WMBox *column = balloonColumns[i % 2];
+
+		panel->ballB[i] = WMCreateSwitchButton(column);
+		WMSetButtonText(panel->ballB[i], _(balloon_choices[i].label));
+		WMSetBalloonTextForView(_(balloon_choices[i].balloon_msg), WMWidgetView(panel->ballB[i]));
+		WPrefsPackButton(column, panel->ballB[i], i + 2 < wlengthof(balloon_choices) ? 4 : 0);
+	}
+	for (i = 0; i < 2; i++) {
+		WMPackBoxSubview(row, balloonColumns[i], WMGetBoxMinimumSize(balloonColumns[i]), False, i ? 0 : 8);
+		WMMapSubwidgets(balloonColumns[i]);
+	}
+	WMPackBoxSubview(balloons.content, row, WMGetBoxMinimumSize(row), False, 0);
+	WMMapSubwidgets(row);
+	WPrefsPackGroup(right, &balloons, False, 8);
+
+	geometry = WPrefsCreateGroup(right, _("Window Geometry Display"));
+	resizeRow = WMCreateBox(geometry.content);
+	moveRow = WMCreateBox(geometry.content);
+	WMSetBoxHorizontal(resizeRow, True);
+	WMSetBoxHorizontal(moveRow, True);
+	resizeLabel = WMCreateLabel(resizeRow);
+	moveLabel = WMCreateLabel(moveRow);
+	WMSetLabelText(resizeLabel, _("Resize:"));
+	WMSetLabelText(moveLabel, _("Move:"));
+	geometryLabelSize = WMGetLabelPreferredSize(resizeLabel);
+	current = WMGetLabelPreferredSize(moveLabel);
+	geometryLabelSize.width = WMAX(geometryLabelSize.width, current.width);
+	geometryLabelSize.height = WMAX(geometryLabelSize.height, current.height);
+	WMPackBoxSubview(resizeRow, resizeLabel, geometryLabelSize, False, 8);
+	WMSetBalloonTextForView(_("The position or style of the window size\n"
+				  "display that's shown when a window is resized."), WMWidgetView(resizeLabel));
+
+	panel->sizeP = WMCreatePopUpButton(resizeRow);
+	for (i = 0; i < wlengthof(resize_display); i++)
+		WMAddPopUpButtonItem(panel->sizeP, _(resize_display[i].label));
+	WMSetBalloonTextForView(_("The position or style of the window size\n"
+				  "display that's shown when a window is resized."), WMWidgetView(panel->sizeP));
+	WMPackBoxSubview(resizeRow, panel->sizeP, WMGetPopUpButtonPreferredSize(panel->sizeP), True, 0);
+	WMPackBoxSubview(geometry.content, resizeRow, WMGetBoxMinimumSize(resizeRow), False, 4);
+	WMMapSubwidgets(resizeRow);
+
+	WMPackBoxSubview(moveRow, moveLabel, geometryLabelSize, False, 8);
+	WMSetBalloonTextForView(_("The position or style of the window position\n"
+				  "display that's shown when a window is moved."), WMWidgetView(moveLabel));
+
+	panel->posiP = WMCreatePopUpButton(moveRow);
+	for (i = 0; i < wlengthof(move_display); i++)
+		WMAddPopUpButtonItem(panel->posiP, _(move_display[i].label));
+	WMSetBalloonTextForView(_("The position or style of the window position\n"
+				  "display that's shown when a window is moved."), WMWidgetView(panel->posiP));
+	WMPackBoxSubview(moveRow, panel->posiP, WMGetPopUpButtonPreferredSize(panel->posiP), True, 0);
+	WMPackBoxSubview(geometry.content, moveRow, WMGetBoxMinimumSize(moveRow), False, 0);
+	WMMapSubwidgets(moveRow);
+	WPrefsPackGroup(right, &geometry, False, 8);
 
 	border = WPrefsCreateGroup(right, _("Workspace border"));
+	WMSetBalloonTextForView(_("Reserve space at the selected screen edges for window placement and maximization."),
+				WMWidgetView(border.frame));
 	row = WMCreateBox(border.content);
 	WMSetBoxHorizontal(row, True);
 	panel->borderS = WMCreateSlider(row);
+	WMSetBalloonTextForView(_("Set the space reserved at the selected screen edges for windows."),
+				WMWidgetView(panel->borderS));
 	WMSetSliderFont(panel->borderS, font);
 	WMSetSliderMinValue(panel->borderS, 0);
 	WMSetSliderMaxValue(panel->borderS, 5);
@@ -296,43 +327,16 @@ static void createPanel(Panel * p)
 	WMSetBoxHorizontal(row, True);
 	panel->lrB = WMCreateSwitchButton(row);
 	WMSetButtonText(panel->lrB, _("Left/Right"));
+	WMSetBalloonTextForView(_("Reserve space at the left and right screen edges."),
+				WMWidgetView(panel->lrB));
 	WPrefsPackButton(row, panel->lrB, 12);
 	panel->tbB = WMCreateSwitchButton(row);
 	WMSetButtonText(panel->tbB, _("Top/Bottom"));
+	WMSetBalloonTextForView(_("Reserve space at the top and bottom screen edges."),
+				WMWidgetView(panel->tbB));
 	WPrefsPackButton(row, panel->tbB, 0);
 	WMPackBoxSubview(border.content, row, WMGetBoxMinimumSize(row), False, 0);
 	WMMapSubwidgets(row);
-	WPrefsPackGroup(right, &border, True, 0);
-	WMPackBoxSubview(columns, left, WMGetBoxMinimumSize(left), True, 12);
-	WMPackBoxSubview(columns, right, WMGetBoxMinimumSize(right), True, 0);
-	WMPackBoxSubview(panel->common.box, columns, WMGetBoxMinimumSize(columns), True, 0);
-	WMMapSubwidgets(left);
-	WMMapSubwidgets(right);
-	WMMapSubwidgets(columns);
-	WMReleaseFont(font);
-
-	WMRealizeWidget(panel->common.box);
-	WMMapSubwidgets(panel->common.box);
-
-	showData(panel);
-}
-
-Panel *InitPreferences(WMWidget *parent)
-{
-	_Panel *panel;
-
-	panel = wmalloc(sizeof(_Panel));
-
-	panel->common.sectionName = _("Miscellaneous Ergonomic Preferences");
-	panel->common.description = _("Various settings like balloon text, geometry\n" "displays etc.");
-
-	panel->parent = parent;
-
-	panel->common.callbacks.createWidgets = createPanel;
-	panel->common.callbacks.automaticLayout = True;
-	panel->common.callbacks.updateDomain = storeData;
-
-	AddSection(panel, ICON_FILE);
-
+	WPrefsPackGroup(right, &border, False, 0);
 	return panel;
 }

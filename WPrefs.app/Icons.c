@@ -22,6 +22,7 @@
 #include "../src/preview_config.h"
 #include "PanelLayout.h"
 #include "FontControls.h"
+#include "Preferences.h"
 
 
 static const struct {
@@ -78,6 +79,7 @@ typedef struct _Panel {
 
 	WMFrame *sizeF;
 	WMPopUpButton *sizeP;
+	WPrefsMiscPreferences *misc;
 
 } _Panel;
 
@@ -178,6 +180,12 @@ static void createPanel(Panel * p)
 	WMBox *columns, *left, *right, *row, *sliderRow;
 	WPrefsGroup position, size, preview, animation, options;
 	WMSize labelSize = wmksize(0, 0), current;
+	const char *positionHelp = _("Choose a button around the screen to set the starting corner\n"
+				     "and direction of icon placement.");
+	const char *sizeHelp = _("The size of the dock/application icon and miniwindows");
+	const char *previewHelp = _("Set the maximum width of window previews shown when hovering\n"
+				    "over application or minimized window icons. Move left to turn off.");
+	const char *animationHelp = _("Choose the animation shown when minimizing or restoring a window.");
 	int i;
 	char buf[16];
 
@@ -190,7 +198,12 @@ static void createPanel(Panel * p)
     /***************** Positioning of Icons *****************/
 	position = WPrefsCreateGroup(left, _("Icon Positioning"));
 	panel->posF = position.frame;
+	WMSetBalloonTextForView(positionHelp, WMWidgetView(panel->posF));
 	WPrefsCreateIconPositionControl(&panel->position, position.content, font);
+	WMSetBalloonTextForView(positionHelp, WMWidgetView(panel->position.screen));
+	WMSetBalloonTextForView(positionHelp, WMWidgetView(panel->position.marker));
+	for (i = 0; i < 8; i++)
+		WMSetBalloonTextForView(positionHelp, WMWidgetView(panel->position.buttons[i]));
 	WMPackBoxSubview(position.content, panel->position.box,
 			 WMGetViewSize(WMWidgetView(panel->position.box)), True, 0);
 	WPrefsPackGroup(left, &position, True, 12);
@@ -201,10 +214,10 @@ static void createPanel(Panel * p)
 	size = WPrefsCreateGroup(row, _("Icon Size"));
 	panel->sizeF = size.frame;
 
-	WMSetBalloonTextForView(_("The size of the dock/application icon and miniwindows"),
-				WMWidgetView(panel->sizeF));
+	WMSetBalloonTextForView(sizeHelp, WMWidgetView(panel->sizeF));
 
 	panel->sizeP = WMCreatePopUpButton(size.content);
+	WMSetBalloonTextForView(sizeHelp, WMWidgetView(panel->sizeP));
 	for (i = 24; i <= 256; i += 8) {
 		sprintf(buf, "%ix%i", i, i);
 		WMAddPopUpButtonItem(panel->sizeP, buf);
@@ -217,19 +230,19 @@ static void createPanel(Panel * p)
 	preview = WPrefsCreateGroup(row, _("Window Previews"));
 	panel->minipreview.frame = preview.frame;
 
-	WMSetBalloonTextForView(_("Set the maximum width of window previews shown when hovering\n"
-	                          "over application or minimized window icons. Move left to turn off."),
-	                        WMWidgetView(panel->minipreview.frame));
+	WMSetBalloonTextForView(previewHelp, WMWidgetView(panel->minipreview.frame));
 
 	sliderRow = WMCreateBox(preview.content);
 	WMSetBoxHorizontal(sliderRow, True);
 	panel->minipreview.slider = WMCreateSlider(sliderRow);
+	WMSetBalloonTextForView(previewHelp, WMWidgetView(panel->minipreview.slider));
 	WMSetSliderFont(panel->minipreview.slider, font);
 	WMSetSliderMinValue(panel->minipreview.slider, minipreview_minimum_size);
 	WMSetSliderMaxValue(panel->minipreview.slider, minipreview_maximum_size);
 	WMSetSliderAction(panel->minipreview.slider, minipreview_slider_changed, panel);
 
 	panel->minipreview.label = WMCreateLabel(sliderRow);
+	WMSetBalloonTextForView(previewHelp, WMWidgetView(panel->minipreview.label));
 	for (i = minipreview_minimum_size; i <= minipreview_maximum_size; i++) {
 		WMSetSliderValue(panel->minipreview.slider, i);
 		minipreview_slider_changed(NULL, panel);
@@ -243,22 +256,24 @@ static void createPanel(Panel * p)
 	WMPackBoxSubview(preview.content, sliderRow, WMGetBoxMinimumSize(sliderRow), False, 0);
 	WMMapSubwidgets(sliderRow);
 	WPrefsPackGroup(row, &preview, True, 0);
-	WMPackBoxSubview(left, row, WMGetBoxMinimumSize(row), False, 0);
+	WMPackBoxSubview(left, row, WMGetBoxMinimumSize(row), False, 8);
 	WMMapSubwidgets(row);
 
     /***************** Animation ****************/
-	animation = WPrefsCreateGroup(right, _("Iconification Animation"));
+	animation = WPrefsCreateGroup(left, _("Minimize Animation"));
 	panel->animF = animation.frame;
+	WMSetBalloonTextForView(animationHelp, WMWidgetView(panel->animF));
 
 	panel->animP = WMCreatePopUpButton(animation.content);
 	for (i = 0; i < wlengthof(icon_animation); i++)
 		WMAddPopUpButtonItem(panel->animP, _(icon_animation[i].label));
 
 	WMPackBoxSubview(animation.content, panel->animP, WMGetPopUpButtonPreferredSize(panel->animP), False, 0);
-	WPrefsPackGroup(right, &animation, False, 12);
+	WMSetBalloonTextForView(animationHelp, WMWidgetView(panel->animP));
+	WPrefsPackGroup(left, &animation, False, 8);
 
     /***************** Options ****************/
-	options = WPrefsCreateGroup(right, "");
+	options = WPrefsCreateGroup(right, _("Icon Behavior"));
 	panel->optF = options.frame;
 
 	panel->arrB = WMCreateSwitchButton(options.content);
@@ -267,9 +282,9 @@ static void createPanel(Panel * p)
 	WMSetBalloonTextForView(_("Keep icons and miniwindows arranged all the time."), WMWidgetView(panel->arrB));
 
 	panel->omnB = WMCreateSwitchButton(options.content);
-	WMSetButtonText(panel->omnB, _("Omnipresent miniwindows"));
+	WMSetButtonText(panel->omnB, _("Miniwindows on all workspaces"));
 
-	WMSetBalloonTextForView(_("Make miniwindows be present in all workspaces."), WMWidgetView(panel->omnB));
+	WMSetBalloonTextForView(_("Show minimized windows (miniwindows) on every workspace."), WMWidgetView(panel->omnB));
 
 	panel->sclB = WMCreateSwitchButton(options.content);
 	WMSetButtonText(panel->sclB, _("Single click activation"));
@@ -281,11 +296,12 @@ static void createPanel(Panel * p)
 
 	WMSetBalloonTextForView(_("Make sure that the icon image does not protrude into the icon frame."), WMWidgetView(panel->marginB));
 
-	WPrefsPackButton(options.content, panel->arrB, 8);
-	WPrefsPackButton(options.content, panel->omnB, 8);
-	WPrefsPackButton(options.content, panel->sclB, 8);
+	WPrefsPackButton(options.content, panel->arrB, 4);
+	WPrefsPackButton(options.content, panel->omnB, 4);
+	WPrefsPackButton(options.content, panel->sclB, 4);
 	WPrefsPackButton(options.content, panel->marginB, 0);
-	WPrefsPackGroup(right, &options, True, 0);
+	WPrefsPackGroup(right, &options, False, 8);
+	panel->misc = WPrefsCreateMiscPreferences(left, right, font);
 	WMPackBoxSubview(columns, left, WMGetBoxMinimumSize(left), True, 12);
 	WMPackBoxSubview(columns, right, WMGetBoxMinimumSize(right), True, 0);
 	WMPackBoxSubview(panel->common.box, columns, WMGetBoxMinimumSize(columns), True, 0);
@@ -298,6 +314,7 @@ static void createPanel(Panel * p)
 	WMMapSubwidgets(panel->common.box);
 
 	showData(panel);
+	WPrefsLoadMiscPreferences(panel->misc);
 }
 
 static void storeData(_Panel * panel)
@@ -323,6 +340,14 @@ static void storeData(_Panel * panel)
 	}
 
 	SetStringForKey(icon_animation[WMGetPopUpButtonSelectedItem(panel->animP)].db_value, "IconificationStyle");
+	WPrefsStoreMiscPreferences(panel->misc);
+}
+
+static void prepareForClose(Panel *p)
+{
+	_Panel *panel = (_Panel *)p;
+
+	wfree(panel->misc);
 }
 
 Panel *InitIcons(WMWidget *parent)
@@ -331,16 +356,17 @@ Panel *InitIcons(WMWidget *parent)
 
 	panel = wmalloc(sizeof(_Panel));
 
-	panel->common.sectionName = _("Icon Preferences");
+	panel->common.sectionName = _("Icon and Miscellaneous Preferences");
 
-	panel->common.description = _("Icon/Miniwindow handling options. Icon positioning\n"
-			       "area, sizes of icons, miniaturization animation style.");
+	panel->common.description = _("Icon and miniwindow options, balloon help,\n"
+			       "window geometry displays and workspace borders.");
 
 	panel->parent = parent;
 
 	panel->common.callbacks.createWidgets = createPanel;
 	panel->common.callbacks.automaticLayout = True;
 	panel->common.callbacks.updateDomain = storeData;
+	panel->common.callbacks.prepareForClose = prepareForClose;
 
 	AddSection(panel, ICON_FILE);
 

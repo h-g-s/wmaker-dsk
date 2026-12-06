@@ -75,6 +75,7 @@ WPrefs_SOURCES = \
 	PanelLayout.c \
 	PanelLayout.h \
 	Preferences.c \
+	Preferences.h \
 	TexturePanel.c \
 	TexturePanel.h \
 	Wallpaper.c \

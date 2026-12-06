@@ -165,7 +165,6 @@ Panel *InitKeyboardShortcuts(WMWidget *parent);
 Panel *InitMenu(WMWidget *parent);
 Panel *InitMouseSettings(WMWidget *parent);
 Panel *InitPaths(WMWidget *parent);
-Panel *InitPreferences(WMWidget *parent);
 Panel *InitWindowHandling(WMWidget *parent);
 Panel *InitWallpaper(WMWidget *parent);
 Panel *InitWorkspace(WMWidget *parent);

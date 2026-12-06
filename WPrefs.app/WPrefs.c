@@ -557,7 +557,6 @@ void Initialize(WMScreen * scr)
 	InitWindowHandling(WPrefs.banner);
 
 	InitIcons(WPrefs.banner);
-	InitPreferences(WPrefs.banner);
 
 	InitPaths(WPrefs.banner);
 	InitDocks(WPrefs.banner);
