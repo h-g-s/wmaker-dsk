@@ -495,14 +495,17 @@ h1 span {
   margin-bottom: 0;
 }
 
-.project-band-inner > p {
-  margin: 0;
+.project-copy {
   color: #cad9d2;
   font-size: 15px;
   line-height: 1.85;
 }
 
-.project-band-inner > p a {
+.project-copy p:last-child {
+  margin-bottom: 0;
+}
+
+.project-copy a {
   color: #8bd1b4;
   text-underline-offset: 3px;
 }
