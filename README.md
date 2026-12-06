@@ -49,9 +49,9 @@ helpers; applications need to use those helpers to scale their layouts.
   </thead>
   <tbody>
     <tr>
-      <td><img src="docs/assets/wings-widgets-11.png" width="300" alt="WINGs widget gallery with DefaultFontSize set to 11"></td>
-      <td><img src="docs/assets/wings-widgets-14.png" width="300" alt="The same WINGs widget gallery with DefaultFontSize set to 14"></td>
-      <td><img src="docs/assets/wings-widgets-17.png" width="300" alt="The same WINGs widget gallery with DefaultFontSize set to 17"></td>
+      <td><img src="docs/assets/wings-widgets-11.png" width="250" alt="WINGs widget gallery with DefaultFontSize set to 11"></td>
+      <td><img src="docs/assets/wings-widgets-14.png" width="318" alt="The same WINGs widget gallery with DefaultFontSize set to 14"></td>
+      <td><img src="docs/assets/wings-widgets-17.png" width="376" alt="The same WINGs widget gallery with DefaultFontSize set to 17"></td>
     </tr>
   </tbody>
 </table>
