@@ -12,7 +12,7 @@ Window Maker is an X11 window manager, not a complete desktop suite. wmaker-dsk
 builds on that focused foundation and improves the tools and interactions around
 it.
 
-![The wmaker-dsk desktop, showing multiple Window Maker configuration tools](docs/assets/wmaker-dsk-desktop.png)
+![The wmaker-dsk desktop with monitor and font configuration, icon chooser, file manager, terminal, and editor windows open](docs/assets/wmaker-desktop-4.png)
 
 ## What we're working on
 
