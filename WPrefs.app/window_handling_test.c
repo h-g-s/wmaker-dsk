@@ -118,13 +118,13 @@ static void testPanel(WMScreen *screen)
 		window = WMCreateWindow(screen, "handlingTest");
 		WMRealizeWidget(window);
 		panel = (_Panel *)InitWindowHandling(window);
-		assert(panel->callbacks.automaticLayout);
+		assert(panel->common.callbacks.automaticLayout);
 		createPanel((Panel *)panel);
-		size = WMGetBoxMinimumSize(panel->box);
+		size = WMGetBoxMinimumSize(panel->common.box);
 		assert(size.width > previous.width && size.height > previous.height);
 		previous = size;
 		WMResizeWidget(window, size.width + 4, size.height + 4);
-		checkBounds(WMWidgetView(panel->box));
+		checkBounds(WMWidgetView(panel->common.box));
 		{
 			int width = WMWidgetWidth(panel->porigF);
 			int height = WMWidgetHeight(panel->porigF);
@@ -132,7 +132,7 @@ static void testPanel(WMScreen *screen)
 			WMResizeWidget(window, size.width + 304, size.height + 304);
 			assert(WMWidgetWidth(panel->porigF) > width);
 			assert(WMWidgetHeight(panel->porigF) > height);
-			checkBounds(WMWidgetView(panel->box));
+			checkBounds(WMWidgetView(panel->common.box));
 		}
 		assert(WMWidgetWidth(panel->porigW) > previousMarker);
 		assert(WMWidgetWidth(panel->opaqB) > previousPreview);
@@ -148,7 +148,7 @@ static void testPanel(WMScreen *screen)
 			WMSetSliderValue(panel->hsli, edge ? WMGetSliderMaxValue(panel->hsli) : 0);
 			WMSetSliderValue(panel->vsli, edge ? WMGetSliderMaxValue(panel->vsli) : 0);
 			sliderCallback(NULL, panel);
-			checkBounds(WMWidgetView(panel->box));
+			checkBounds(WMWidgetView(panel->common.box));
 			if (edge) {
 				WMPoint position = WMGetViewPosition(WMWidgetView(panel->porigW));
 
@@ -187,7 +187,7 @@ static void testPanel(WMScreen *screen)
 		WMSetSliderValue(panel->resS, 80);
 		undo(panel);
 		assert(WMGetSliderValue(panel->resS) == 0);
-		checkBounds(WMWidgetView(panel->box));
+		checkBounds(WMWidgetView(panel->common.box));
 		WMDestroyWidget(window);
 		wfree(panel);
 		WMReleasePropList(domain);

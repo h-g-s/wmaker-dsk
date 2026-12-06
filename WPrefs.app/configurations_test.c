@@ -129,13 +129,13 @@ static void testPanel(WMScreen *screen)
 		window = WMCreateWindow(screen, "configurationsTest");
 		WMRealizeWidget(window);
 		panel = (_Panel *)InitConfigurations(window);
-		assert(panel->callbacks.automaticLayout);
+		assert(panel->common.callbacks.automaticLayout);
 		createPanel((Panel *)panel);
-		size = WMGetBoxMinimumSize(panel->box);
+		size = WMGetBoxMinimumSize(panel->common.box);
 		assert(size.width > previous.width && size.height > previous.height);
 		previous = size;
 		WMResizeWidget(window, size.width + 4, size.height + 4);
-		checkBounds(WMWidgetView(panel->box));
+		checkBounds(WMWidgetView(panel->common.box));
 		assert(WMWidgetWidth(panel->oldsB) > previousTitle);
 		assert(WMWidgetWidth(panel->smoB) > previousSmooth);
 		previousTitle = WMWidgetWidth(panel->oldsB);
@@ -181,7 +181,7 @@ static void testPanel(WMScreen *screen)
 		assert(!GetBoolForKey("DisableAnimations") && GetBoolForKey("Superfluous"));
 		assert(GetBoolForKey("SmoothWorkspaceBack") && GetBoolForKey("DisableDithering"));
 		WMResizeWidget(window, size.width + 204, size.height + 204);
-		checkBounds(WMWidgetView(panel->box));
+		checkBounds(WMWidgetView(panel->common.box));
 		WMDestroyWidget(window);
 		wfree(panel);
 		WMReleasePropList(domain);

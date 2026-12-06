@@ -379,7 +379,7 @@ int main(int argc, char **argv)
 		WMSetViewExpandsToParent(WMWidgetView(viewport), 0, 0, 0, 0);
 		WMRealizeWidget(window);
 		panel = (_Panel *)InitMenu(content);
-		assert(panel->callbacks.automaticLayout);
+		assert(panel->common.callbacks.automaticLayout);
 		createPanel(panel);
 		assert(WPrefsGetSpeedControlValue(&panel->preferences.speed) == speed);
 		assert(WMGetButtonSelected(panel->preferences.aliyB) == align);
@@ -391,7 +391,7 @@ int main(int argc, char **argv)
 		       ApplicationsInfo);
 #endif
 		assert(!panel->loaded && !panel->menu && !panel->menuPath);
-		assert(W_VIEW(panel->box)->flags.realized);
+		assert(W_VIEW(panel->common.box)->flags.realized);
 		WMView *temporary = W_CreateUnmanagedTopView(screen);
 		W_ResizeView(temporary, 100, 50);
 		W_RealizeView(temporary);
@@ -399,14 +399,14 @@ int main(int argc, char **argv)
 		W_DestroyView(temporary);
 		WMDrawString(screen, WMWidgetXID(panel->commandT), screen->black, panel->normalFont, 0, 0, "next", 4);
 		XSync(display, False);
-		size = WMGetBoxMinimumSize(panel->box);
+		size = WMGetBoxMinimumSize(panel->common.box);
 		assert(size.width > previous.width && size.height > previous.height);
 		previous = size;
 		WMResizeWidget(window, size.width + 4, size.height + 4);
 		WMResizeWidget(content, size.width + 4, size.height + 4);
 		WMMapWidget(viewport);
 		WMMapWidget(content);
-		WMMapWidget(panel->box);
+		WMMapWidget(panel->common.box);
 		WMMapWidget(window);
 		submenuIndicator(panel);
 		for (int larger = 0; larger < 2; larger++) {
@@ -433,9 +433,9 @@ int main(int argc, char **argv)
 		WMResizeWidget(window, 900, 500);
 		WMRect visible = WMGetScrollViewVisibleRect(viewport);
 		WMView *instructions = W_VIEW(panel->instructionsV);
-		assert(W_VIEW(panel->box)->pos.x + W_VIEW(panel->optionsF)->pos.x +
+		assert(W_VIEW(panel->common.box)->pos.x + W_VIEW(panel->optionsF)->pos.x +
 		       instructions->pos.x + instructions->size.width <= visible.size.width);
-		assert(W_VIEW(panel->box)->pos.y + W_VIEW(panel->optionsF)->pos.y +
+		assert(W_VIEW(panel->common.box)->pos.y + W_VIEW(panel->optionsF)->pos.y +
 		       instructions->pos.y + instructions->size.height <= visible.size.height);
 		assert(WMWidgetWidth(panel->instructionsL) >=
 		       WMGetScrollViewVisibleRect(panel->instructionsV).size.width);

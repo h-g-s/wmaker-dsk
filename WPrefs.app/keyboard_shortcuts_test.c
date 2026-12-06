@@ -98,7 +98,7 @@ static void checkInstructions(_Panel *panel)
 	}
 	WMSetLabelText(panel->instructionsL, _(shortcutInstructions));
 	WMSetButtonText(panel->defB, _("Cancel"));
-	checkBounds(WMWidgetView(panel->box));
+	checkBounds(WMWidgetView(panel->common.box));
 	WMSetButtonText(panel->defB, _("Capture"));
 }
 
@@ -141,13 +141,13 @@ static void testPanel(WMScreen *screen)
 		WMMapWidget(testWindow);
 		XSync(WMScreenDisplay(screen), False);
 		panel = (_Panel *)InitKeyboardShortcuts(testWindow);
-		assert(panel->callbacks.automaticLayout);
+		assert(panel->common.callbacks.automaticLayout);
 		createPanel((Panel *)panel);
-		size = WMGetBoxMinimumSize(panel->box);
+		size = WMGetBoxMinimumSize(panel->common.box);
 		assert(size.width > previous.width && size.height > previous.height);
 		previous = size;
 		WMResizeWidget(testWindow, size.width + 4, size.height + 4);
-		checkBounds(WMWidgetView(panel->box));
+		checkBounds(WMWidgetView(panel->common.box));
 		checkInstructions(panel);
 		assert(WMGetListItemHeight(panel->actLs) == WMFontHeight(panel->font) + 4);
 		for (int row = 0; row < panel->actionCount; row++)
@@ -188,7 +188,7 @@ static void testPanel(WMScreen *screen)
 		assert(strcmp(GetStringForKey("RunKey"), "None") == 0);
 
 		WMSelectTabViewItemAtIndex(panel->tabv, 1);
-		checkBounds(WMWidgetView(panel->box));
+		checkBounds(WMWidgetView(panel->common.box));
 		WMPerformButtonClick(panel->commandAddB);
 		assert(WMGetListNumberOfRows(panel->commandLs) == 1);
 		WMSetTextFieldText(panel->commandT, "printf 'hello world' > /tmp/test");
@@ -266,9 +266,9 @@ static void testPanel(WMScreen *screen)
 		WMResizeWidget(testWindow, size.width + 204, size.height + 204);
 		assert(WMWidgetHeight(panel->actLs) > listHeight);
 		assert(WMWidgetWidth(panel->actLs) > listWidth);
-		checkBounds(WMWidgetView(panel->box));
+		checkBounds(WMWidgetView(panel->common.box));
 		WMResizeWidget(testWindow, size.width + 4, size.height + 4);
-		checkBounds(WMWidgetView(panel->box));
+		checkBounds(WMWidgetView(panel->common.box));
 		WMRemoveNotificationObserver(panel);
 		while (WMGetListNumberOfRows(panel->commandLs)) {
 			freeCommandItem(WMGetListItem(panel->commandLs, 0)->clientData);

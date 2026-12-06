@@ -26,12 +26,7 @@
 #include <assert.h>
 
 typedef struct _Panel {
-	WMBox *box;
-	char *sectionName;
-
-	char *description;
-
-	CallbackRec callbacks;
+	PanelRec common;
 
 	WMWidget *parent;
 
@@ -268,7 +263,7 @@ static WMSize createPathPage(_Panel *panel, const char *title, int identifier,
 	int listWidth = 42 * WMWidthOfString(panel->font, "M", 1) + 8;
 	WMSize size;
 
-	*frame = WMCreateFrame(panel->box);
+	*frame = WMCreateFrame(panel->common.box);
 	WMSetFrameRelief(*frame, WRFlat);
 	WMSetTabViewItemView(tab, WMWidgetView(*frame));
 	WMSetTabViewItemLabel(tab, title);
@@ -355,9 +350,9 @@ static void createPanel(Panel * p)
 	panel->red = WMCreateRGBColor(scr, 0xffff, 0, 0, True);
 	panel->font = WMDefaultSystemFont(scr);
 
-	panel->box = WPrefsCreatePanelBox(panel->parent);
+	panel->common.box = WPrefsCreatePanelBox(panel->parent);
 
-	panel->tabv = WMCreateTabView(panel->box);
+	panel->tabv = WMCreateTabView(panel->common.box);
 	WMSetTabViewFont(panel->tabv, panel->font);
 	icons = createPathPage(panel, _("Icon Search Paths"), 0, &panel->icoF, &panel->icoL,
 			       &panel->icoaB, &panel->icorB);
@@ -365,10 +360,10 @@ static void createPanel(Panel * p)
 				 &panel->pixaB, &panel->pixrB);
 	size = WMGetTabViewPreferredSize(panel->tabv,
 				       wmksize(WMAX(icons.width, pixmaps.width), WMAX(icons.height, pixmaps.height)));
-	WMPackBoxSubview(panel->box, panel->tabv, size, True, 0);
+	WMPackBoxSubview(panel->common.box, panel->tabv, size, True, 0);
 
-	WMRealizeWidget(panel->box);
-	WMMapSubwidgets(panel->box);
+	WMRealizeWidget(panel->common.box);
+	WMMapSubwidgets(panel->common.box);
 
 	showData(panel);
 }
@@ -379,15 +374,15 @@ Panel *InitPaths(WMWidget *parent)
 
 	panel = wmalloc(sizeof(_Panel));
 
-	panel->sectionName = _("Search Path Configuration");
+	panel->common.sectionName = _("Search Path Configuration");
 
-	panel->description = _("Search paths to use when looking for pixmaps\n" "and icons.");
+	panel->common.description = _("Search paths to use when looking for pixmaps\n" "and icons.");
 
 	panel->parent = parent;
 
-	panel->callbacks.createWidgets = createPanel;
-	panel->callbacks.automaticLayout = True;
-	panel->callbacks.updateDomain = storeData;
+	panel->common.callbacks.createWidgets = createPanel;
+	panel->common.callbacks.automaticLayout = True;
+	panel->common.callbacks.updateDomain = storeData;
 
 	AddSection(panel, ICON_FILE);
 

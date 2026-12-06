@@ -23,12 +23,7 @@
 #include "FontControls.h"
 
 typedef struct _Panel {
-	WMBox *box;
-	char *sectionName;
-
-	char *description;
-
-	CallbackRec callbacks;
+	PanelRec common;
 
 	WMWidget *parent;
 
@@ -178,8 +173,8 @@ static void createPanel(Panel *p)
 		wfree(path);
 	}
 
-	panel->box = WPrefsCreatePanelBox(panel->parent);
-	columns = WMCreateBox(panel->box);
+	panel->common.box = WPrefsCreatePanelBox(panel->parent);
+	columns = WMCreateBox(panel->common.box);
 	WMSetBoxHorizontal(columns, True);
 	left = WMCreateBox(columns);
 	right = WMCreateBox(columns);
@@ -340,13 +335,13 @@ static void createPanel(Panel *p)
 	WPrefsPackGroup(right, &dithering, True, 0);
 	WMPackBoxSubview(columns, left, WMGetBoxMinimumSize(left), True, 12);
 	WMPackBoxSubview(columns, right, WMGetBoxMinimumSize(right), True, 0);
-	WMPackBoxSubview(panel->box, columns, WMGetBoxMinimumSize(columns), True, 0);
+	WMPackBoxSubview(panel->common.box, columns, WMGetBoxMinimumSize(columns), True, 0);
 	WMMapSubwidgets(left);
 	WMMapSubwidgets(right);
 	WMMapSubwidgets(columns);
 
-	WMRealizeWidget(panel->box);
-	WMMapSubwidgets(panel->box);
+	WMRealizeWidget(panel->common.box);
+	WMMapSubwidgets(panel->common.box);
 
 	if (xis)
 		RReleaseImage(xis);
@@ -379,14 +374,14 @@ Panel *InitConfigurations(WMWidget *parent)
 
 	panel = wmalloc(sizeof(_Panel));
 
-	panel->sectionName = _("Other Configurations");
-	panel->description = _("Animation speeds, titlebar styles, various option\n"
+	panel->common.sectionName = _("Other Configurations");
+	panel->common.description = _("Animation speeds, titlebar styles, various option\n"
 			       "toggling and number of colors to reserve for\n" "Window Maker on 8bit displays.");
 
 	panel->parent = parent;
-	panel->callbacks.createWidgets = createPanel;
-	panel->callbacks.automaticLayout = True;
-	panel->callbacks.updateDomain = storeData;
+	panel->common.callbacks.createWidgets = createPanel;
+	panel->common.callbacks.automaticLayout = True;
+	panel->common.callbacks.updateDomain = storeData;
 
 	AddSection(panel, ICON_FILE);
 

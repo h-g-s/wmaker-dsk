@@ -73,13 +73,7 @@ static const struct {
 };
 
 typedef struct _Panel {
-	WMBox *box;
-
-	char *sectionName;
-
-	char *description;
-
-	CallbackRec callbacks;
+	PanelRec common;
 
 	WMWidget *parent;
 
@@ -230,8 +224,8 @@ static void createPanel(Panel * p)
 	WMSize labelSize = wmksize(0, 0), current;
 	int i;
 
-	panel->box = WPrefsCreatePanelBox(panel->parent);
-	columns = WMCreateBox(panel->box);
+	panel->common.box = WPrefsCreatePanelBox(panel->parent);
+	columns = WMCreateBox(panel->common.box);
 	WMSetBoxHorizontal(columns, True);
 	left = WMCreateBox(columns);
 	right = WMCreateBox(columns);
@@ -311,14 +305,14 @@ static void createPanel(Panel * p)
 	WPrefsPackGroup(right, &border, True, 0);
 	WMPackBoxSubview(columns, left, WMGetBoxMinimumSize(left), True, 12);
 	WMPackBoxSubview(columns, right, WMGetBoxMinimumSize(right), True, 0);
-	WMPackBoxSubview(panel->box, columns, WMGetBoxMinimumSize(columns), True, 0);
+	WMPackBoxSubview(panel->common.box, columns, WMGetBoxMinimumSize(columns), True, 0);
 	WMMapSubwidgets(left);
 	WMMapSubwidgets(right);
 	WMMapSubwidgets(columns);
 	WMReleaseFont(font);
 
-	WMRealizeWidget(panel->box);
-	WMMapSubwidgets(panel->box);
+	WMRealizeWidget(panel->common.box);
+	WMMapSubwidgets(panel->common.box);
 
 	showData(panel);
 }
@@ -329,14 +323,14 @@ Panel *InitPreferences(WMWidget *parent)
 
 	panel = wmalloc(sizeof(_Panel));
 
-	panel->sectionName = _("Miscellaneous Ergonomic Preferences");
-	panel->description = _("Various settings like balloon text, geometry\n" "displays etc.");
+	panel->common.sectionName = _("Miscellaneous Ergonomic Preferences");
+	panel->common.description = _("Various settings like balloon text, geometry\n" "displays etc.");
 
 	panel->parent = parent;
 
-	panel->callbacks.createWidgets = createPanel;
-	panel->callbacks.automaticLayout = True;
-	panel->callbacks.updateDomain = storeData;
+	panel->common.callbacks.createWidgets = createPanel;
+	panel->common.callbacks.automaticLayout = True;
+	panel->common.callbacks.updateDomain = storeData;
 
 	AddSection(panel, ICON_FILE);
 

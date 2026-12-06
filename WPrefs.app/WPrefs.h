@@ -73,7 +73,7 @@ typedef struct {
 } CallbackRec;
 
 
-/* all Panels must start with the following layout */
+/* Every concrete panel embeds this as its first member. */
 typedef struct PanelRec {
     WMBox *box;
 

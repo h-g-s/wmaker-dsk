@@ -117,10 +117,10 @@ static void testPanel(WMScreen *screen)
 		window = WMCreateWindow(screen, "expertTest");
 		WMRealizeWidget(window);
 		panel = (_Panel *)InitExpert(window);
-		assert(panel->callbacks.automaticLayout);
+		assert(panel->common.callbacks.automaticLayout);
 		createPanel((Panel *)panel);
 		assert(WMGetUDBoolForKey(udb, "NoXSetStuff"));
-		size = WMGetBoxMinimumSize(panel->box);
+		size = WMGetBoxMinimumSize(panel->common.box);
 		assert(size.width > previous.width && size.height > previous.height);
 		previous = size;
 		WMResizeWidget(window, size.width + 4, size.height + 4);

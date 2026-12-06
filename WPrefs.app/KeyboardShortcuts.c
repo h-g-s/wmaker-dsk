@@ -37,13 +37,7 @@ typedef struct {
 } CommandItem;
 
 typedef struct _Panel {
-	WMBox *box;
-
-	char *sectionName;
-
-	char *description;
-
-	CallbackRec callbacks;
+	PanelRec common;
 
 	WMWidget *parent;
 
@@ -933,7 +927,7 @@ static int cmpKeyOptions(const void *v1, const void *v2)
 
 static WMSize createCommandPage(_Panel *panel)
 {
-	WMFrame *frame = WMCreateFrame(panel->box);
+	WMFrame *frame = WMCreateFrame(panel->common.box);
 	WMTabViewItem *tab = WMCreateTabViewItemWithIdentifier(1);
 	WMBox *page = WMCreateBox(frame), *left = WMCreateBox(page);
 	WMBox *buttons = WMCreateBox(left), *editorButtons, *spacer;
@@ -1045,10 +1039,10 @@ static void createPanel(Panel * p)
 	panel->indicatorWidth = WMAX(20, WMFontHeight(panel->font));
 	rowHeight = WMFontHeight(panel->font) + 4;
 
-	panel->box = WPrefsCreatePanelBox(panel->parent);
-	panel->tabv = WMCreateTabView(panel->box);
+	panel->common.box = WPrefsCreatePanelBox(panel->parent);
+	panel->tabv = WMCreateTabView(panel->common.box);
 	WMSetTabViewFont(panel->tabv, panel->font);
-	actionFrame = WMCreateFrame(panel->box);
+	actionFrame = WMCreateFrame(panel->common.box);
 	WMSetFrameRelief(actionFrame, WRFlat);
 	tab = WMCreateTabViewItemWithIdentifier(0);
 	WMSetTabViewItemView(tab, WMWidgetView(actionFrame));
@@ -1132,10 +1126,10 @@ static void createPanel(Panel * p)
 	commandSize = createCommandPage(panel);
 	tabSize = WMGetTabViewPreferredSize(panel->tabv,
 		wmksize(WMAX(actionSize.width, commandSize.width), WMAX(actionSize.height, commandSize.height)));
-	WMPackBoxSubview(panel->box, panel->tabv, tabSize, True, 0);
+	WMPackBoxSubview(panel->common.box, panel->tabv, tabSize, True, 0);
 
-	WMRealizeWidget(panel->box);
-	WMMapSubwidgets(panel->box);
+	WMRealizeWidget(panel->common.box);
+	WMMapSubwidgets(panel->common.box);
 
 	showData(panel);
 }
@@ -1203,15 +1197,15 @@ Panel *InitKeyboardShortcuts(WMWidget *parent)
 
 	panel = wmalloc(sizeof(_Panel));
 
-	panel->sectionName = _("Keyboard Shortcut Preferences");
+	panel->common.sectionName = _("Keyboard Shortcut Preferences");
 
-	panel->description = _("Change keyboard shortcuts for actions and commands.");
+	panel->common.description = _("Change keyboard shortcuts for actions and commands.");
 
 	panel->parent = parent;
 
-	panel->callbacks.createWidgets = createPanel;
-	panel->callbacks.automaticLayout = True;
-	panel->callbacks.updateDomain = storeData;
+	panel->common.callbacks.createWidgets = createPanel;
+	panel->common.callbacks.automaticLayout = True;
+	panel->common.callbacks.updateDomain = storeData;
 
 	AddSection(panel, ICON_FILE);
 

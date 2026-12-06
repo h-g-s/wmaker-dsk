@@ -87,7 +87,7 @@ static void clickPreview(_Panel *panel, WMRect rect)
 
 static void destroyPanel(_Panel *panel)
 {
-	Display *display = WMScreenDisplay(WMWidgetScreen(panel->box));
+	Display *display = WMScreenDisplay(WMWidgetScreen(panel->common.box));
 
 	WMRemoveNotificationObserver(panel);
 	if (panel->texturePanel) {
@@ -169,7 +169,7 @@ int main(int argc, char **argv)
 		window = WMCreateWindow(screen, "appearanceTest");
 		WMRealizeWidget(window);
 		panel = (_Panel *)InitAppearance(window);
-		assert(panel->callbacks.automaticLayout);
+		assert(panel->common.callbacks.automaticLayout);
 		createPanel(panel);
 		XImage *mask = XGetImage(display, WMGetPixmapMaskXID(panel->hand), 0, 0, 1, 1, AllPlanes, ZPixmap);
 		assert(mask && XGetPixel(mask, 0, 0) == 0);
@@ -181,7 +181,7 @@ int main(int argc, char **argv)
 		prepareForClose(panel);
 		assert(!WMGetUDObjectForKey(WMGetStandardUserDefaults(), "ColorList"));
 		assert(access(directory, F_OK) != 0);
-		size = WMGetBoxMinimumSize(panel->box);
+		size = WMGetBoxMinimumSize(panel->common.box);
 		assert(size.width > previous.width && size.height > previous.height);
 		previous = size;
 		WMSize previousSwatch = { 0, 0 };
@@ -189,7 +189,7 @@ int main(int argc, char **argv)
 			WMResizeWidget(window, size.width + 4 + enlarged * 200, size.height + 4 + enlarged * 200);
 			for (int tab = 0; tab < 3; tab++) {
 				WMSelectTabViewItemAtIndex(panel->tabv, tab);
-				bounds(WMWidgetView(panel->box));
+				bounds(WMWidgetView(panel->common.box));
 			}
 			WMSelectTabViewItemAtIndex(panel->tabv, TAB_TEXTURE);
 			for (int i = 0; i < PBACKGROUND; i++) {

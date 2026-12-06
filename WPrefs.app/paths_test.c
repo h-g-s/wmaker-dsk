@@ -257,7 +257,7 @@ static void checkBounds(WMView *view)
 
 static void testRowDrawing(_Panel *panel)
 {
-	WMScreen *screen = WMWidgetScreen(panel->box);
+	WMScreen *screen = WMWidgetScreen(panel->common.box);
 	int height = WMGetListItemHeight(panel->icoL);
 	Pixmap canvas = XCreatePixmap(screen->display, W_DRAWABLE(screen), 200, height, screen->depth);
 	WMRect rect = wmkrect(0, 0, 200, height);
@@ -303,7 +303,7 @@ static void testPanel(WMScreen *screen)
 		window = WMCreateWindow(screen, "pathsTest");
 		WMRealizeWidget(window);
 		panel = (_Panel *)InitPaths(window);
-		assert(panel->callbacks.automaticLayout);
+		assert(panel->common.callbacks.automaticLayout);
 		createPanel((Panel *)panel);
 #ifdef HAVE_GIO
 		assert(WMGetButtonSelected(panel->themeB));
@@ -316,11 +316,11 @@ static void testPanel(WMScreen *screen)
 			       "MissingTheme"));
 		WMSetButtonSelected(panel->themeB, False);
 #endif
-		size = WMGetBoxMinimumSize(panel->box);
+		size = WMGetBoxMinimumSize(panel->common.box);
 		assert(size.width > previous.width && size.height > previous.height);
 		previous = size;
 		WMResizeWidget(window, size.width + 4, size.height + 4);
-		checkBounds(WMWidgetView(panel->box));
+		checkBounds(WMWidgetView(panel->common.box));
 		assert(WMGetListItemHeight(panel->icoL) >= WMFontHeight(panel->font) + 4);
 		assert(!WMGetListItem(panel->icoL, 0)->uflags);
 		addPathToList(panel->icoL, 1, "/wmaker-test-directory-that-does-not-exist");
@@ -384,7 +384,7 @@ static void testPanel(WMScreen *screen)
 
 			WMResizeWidget(window, size.width + 204, size.height + 204);
 			assert(WMWidgetHeight(panel->icoL) > height && WMWidgetWidth(panel->icoL) > width);
-			checkBounds(WMWidgetView(panel->box));
+			checkBounds(WMWidgetView(panel->common.box));
 		}
 		WMDestroyWidget(window);
 		WMReleaseFont(panel->font);

@@ -23,13 +23,7 @@
 #include "FontControls.h"
 
 typedef struct _Panel {
-	WMBox *box;
-
-	char *sectionName;
-
-	char *description;
-
-	CallbackRec callbacks;
+	PanelRec common;
 
 	WMWidget *parent;
 
@@ -477,8 +471,8 @@ static void createPanel(Panel *p)
 	WMBox *top, *left, *middle, *right, *row;
 	WPrefsGroup placement, resistance, resize, maximize, opaque, dragging;
 
-	panel->box = WPrefsCreatePanelBox(panel->parent);
-	top = WMCreateBox(panel->box);
+	panel->common.box = WPrefsCreatePanelBox(panel->parent);
+	top = WMCreateBox(panel->common.box);
 	WMSetBoxHorizontal(top, True);
 	left = WMCreateBox(top);
 	middle = WMCreateBox(top);
@@ -570,23 +564,23 @@ static void createPanel(Panel *p)
 	WMPackBoxSubview(top, left, WMGetBoxMinimumSize(left), True, 12);
 	WMPackBoxSubview(top, middle, WMGetBoxMinimumSize(middle), True, 12);
 	WMPackBoxSubview(top, right, WMGetBoxMinimumSize(right), True, 0);
-	WMPackBoxSubview(panel->box, top, WMGetBoxMinimumSize(top), True, 12);
+	WMPackBoxSubview(panel->common.box, top, WMGetBoxMinimumSize(top), True, 12);
 	WMMapSubwidgets(left);
 	WMMapSubwidgets(middle);
 	WMMapSubwidgets(right);
 	WMMapSubwidgets(top);
 
-	dragging = WPrefsCreateGroup(panel->box, _("Dragging a maximized window..."));
+	dragging = WPrefsCreateGroup(panel->common.box, _("Dragging a maximized window..."));
 	panel->dragmaxF = dragging.frame;
 	panel->dragmaxP = WMCreatePopUpButton(dragging.content);
 	for (int i = 0; i < wlengthof(drag_maximized_window_options); i++)
 		WMAddPopUpButtonItem(panel->dragmaxP, _(drag_maximized_window_options[i].label));
 	WMPackBoxSubview(dragging.content, panel->dragmaxP,
 			 WMGetPopUpButtonPreferredSize(panel->dragmaxP), False, 0);
-	WPrefsPackGroup(panel->box, &dragging, False, 0);
+	WPrefsPackGroup(panel->common.box, &dragging, False, 0);
 	WMReleaseFont(font);
-	WMRealizeWidget(panel->box);
-	WMMapSubwidgets(panel->box);
+	WMRealizeWidget(panel->common.box);
+	WMMapSubwidgets(panel->common.box);
 	showData(panel);
 }
 
@@ -601,17 +595,17 @@ Panel *InitWindowHandling(WMWidget *parent)
 
 	panel = wmalloc(sizeof(_Panel));
 
-	panel->sectionName = _("Window Handling Preferences");
+	panel->common.sectionName = _("Window Handling Preferences");
 
-	panel->description = _("Window handling options. Initial placement style\n"
+	panel->common.description = _("Window handling options. Initial placement style\n"
 			       "edge resistance, opaque move etc.");
 
 	panel->parent = parent;
 
-	panel->callbacks.createWidgets = createPanel;
-	panel->callbacks.automaticLayout = True;
-	panel->callbacks.updateDomain = storeData;
-	panel->callbacks.undoChanges = undo;
+	panel->common.callbacks.createWidgets = createPanel;
+	panel->common.callbacks.automaticLayout = True;
+	panel->common.callbacks.updateDomain = storeData;
+	panel->common.callbacks.undoChanges = undo;
 
 	AddSection(panel, ICON_FILE);
 

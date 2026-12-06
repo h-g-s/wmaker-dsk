@@ -143,12 +143,7 @@ static const char *const sample_colors[] = {
 
 /********************************************************************/
 typedef struct _Panel {
-	WMBox *box;
-	char *sectionName;
-
-	char *description;
-
-	CallbackRec callbacks;
+	PanelRec common;
 
 	WMWidget *parent;
 
@@ -804,7 +799,7 @@ static int previewScale(_Panel *panel, int value)
 
 static WMPixmap *createPreviewHand(_Panel *panel)
 {
-	WMScreen *screen = WMWidgetScreen(panel->box);
+	WMScreen *screen = WMWidgetScreen(panel->common.box);
 	RImage *source = RGetImageFromXPMData(WMScreenRContext(screen), hand_xpm);
 	RImage *alpha, *rgb, *mask, *result;
 	WMPixmap *pixmap;
@@ -876,7 +871,7 @@ static void renderPreview(_Panel * panel, GC gc, int part, int relief)
 	WMListItem *item;
 	TextureListItem *titem;
 	Pixmap pix;
-	WMScreen *scr = WMWidgetScreen(panel->box);
+	WMScreen *scr = WMWidgetScreen(panel->common.box);
 
 	item = WMGetListItem(panel->texLs, panel->textureIndex[part]);
 	titem = (TextureListItem *) item->clientData;
@@ -1222,7 +1217,7 @@ static void changePage(WMWidget * w, void *data)
 {
 	_Panel *panel = (_Panel *) data;
 	int section = WMGetPopUpButtonSelectedItem(panel->secP);
-	WMScreen *scr = WMWidgetScreen(panel->box);
+	WMScreen *scr = WMWidgetScreen(panel->common.box);
 	RContext *rc = WMScreenRContext(scr);
 
 	if (w) {
@@ -1487,7 +1482,7 @@ static void fillColorList(_Panel * panel)
 	WMColor *color;
 	WMPropList *list;
 	WMUserDefaults *udb = WMGetStandardUserDefaults();
-	WMScreen *scr = WMWidgetScreen(panel->box);
+	WMScreen *scr = WMWidgetScreen(panel->common.box);
 	int i;
 
 	list = WMGetUDObjectForKey(udb, "ColorList");
@@ -1521,7 +1516,7 @@ static void changeColorPage(WMWidget * w, void *data)
 {
 	_Panel *panel = (_Panel *) data;
 	int section;
-	WMScreen *scr = WMWidgetScreen(panel->box);
+	WMScreen *scr = WMWidgetScreen(panel->common.box);
 	RContext *rc = WMScreenRContext(scr);
 
 	section = WMGetPopUpButtonSelectedItem(panel->colP);
@@ -1577,7 +1572,7 @@ paintText(WMScreen * scr, Drawable d, WMColor * color, WMFont * font,
 
 static void updateColorPreviewBox(_Panel * panel, int elements)
 {
-	WMScreen *scr = WMWidgetScreen(panel->box);
+	WMScreen *scr = WMWidgetScreen(panel->common.box);
 	Display *dpy = WMScreenDisplay(scr);
 	Pixmap d, pnot;
 	GC gc;
@@ -1910,11 +1905,11 @@ static void createPanel(Panel * p)
 	panel->onLed = WMCreatePixmapFromXPMData(scr, blueled_xpm);
 	panel->offLed = WMCreatePixmapFromXPMData(scr, blueled2_xpm);
 
-	panel->box = WPrefsCreatePanelBox(panel->parent);
-	WMSetBoxHorizontal(panel->box, True);
+	panel->common.box = WPrefsCreatePanelBox(panel->parent);
+	WMSetBoxHorizontal(panel->common.box, True);
 
 	/* preview box */
-	panel->prevL = WMCreateLabel(panel->box);
+	panel->prevL = WMCreateLabel(panel->common.box);
 	WMSetLabelRelief(panel->prevL, WRSunken);
 	WMSetLabelImagePosition(panel->prevL, WIPImageOnly);
 
@@ -1924,12 +1919,12 @@ static void createPanel(Panel * p)
 
 	tabviewDelegate.data = panel;
 
-	panel->tabv = WMCreateTabView(panel->box);
+	panel->tabv = WMCreateTabView(panel->common.box);
 	WMSetTabViewDelegate(panel->tabv, &tabviewDelegate);
 
     /*** texture list ***/
 
-	panel->texF = WMCreateFrame(panel->box);
+	panel->texF = WMCreateFrame(panel->common.box);
 	WMSetFrameRelief(panel->texF, WRFlat);
 
 	item = WMCreateTabViewItemWithIdentifier(TAB_TEXTURE);
@@ -2021,7 +2016,7 @@ static void createPanel(Panel * p)
 	WMMapSubwidgets(panel->texF);
 
     /*** colors ***/
-	panel->colF = WMCreateFrame(panel->box);
+	panel->colF = WMCreateFrame(panel->common.box);
 	WMSetFrameRelief(panel->colF, WRFlat);
 
 	item = WMCreateTabViewItemWithIdentifier(TAB_COLOR);
@@ -2079,7 +2074,7 @@ static void createPanel(Panel * p)
 	WMMapSubwidgets(panel->colF);
 
     /*** options ***/
-	panel->optF = WMCreateFrame(panel->box);
+	panel->optF = WMCreateFrame(panel->common.box);
 	WMSetFrameRelief(panel->optF, WRFlat);
 
 	item = WMCreateTabViewItemWithIdentifier(TAB_OPTIONS);
@@ -2149,13 +2144,13 @@ static void createPanel(Panel * p)
 		tabs.height = WMAX(tabs.height, size.height + 4);
 	}
 	tabs = WMGetTabViewPreferredSize(panel->tabv, tabs);
-	WMPackBoxSubview(panel->box, panel->prevL,
+	WMPackBoxSubview(panel->common.box, panel->prevL,
 			 wmksize(previewScale(panel, 236) + 4, previewScale(panel, 226) + 4), False, 12);
-	WMPackBoxSubview(panel->box, panel->tabv, tabs, True, 0);
+	WMPackBoxSubview(panel->common.box, panel->tabv, tabs, True, 0);
 	WMReleaseFont(font);
 
-	 /**/ WMRealizeWidget(panel->box);
-	WMMapSubwidgets(panel->box);
+	 /**/ WMRealizeWidget(panel->common.box);
+	WMMapSubwidgets(panel->common.box);
 
 	WMSetPopUpButtonSelectedItem(panel->secP, 0);
 
@@ -2232,8 +2227,8 @@ static void showData(_Panel * panel)
 		if (!str)
 			str = colorOptions[i].default_value;
 
-		if (!(color = WMCreateNamedColor(WMWidgetScreen(panel->box), str, False))) {
-			color = WMCreateNamedColor(WMWidgetScreen(panel->box), "#000000", False);
+		if (!(color = WMCreateNamedColor(WMWidgetScreen(panel->common.box), str, False))) {
+			color = WMCreateNamedColor(WMWidgetScreen(panel->common.box), "#000000", False);
 		}
 
 		panel->colors[i] = color;
@@ -2365,17 +2360,17 @@ Panel *InitAppearance(WMWidget *parent)
 
 	panel = wmalloc(sizeof(_Panel));
 
-	panel->sectionName = _("Appearance Preferences");
+	panel->common.sectionName = _("Appearance Preferences");
 
-	panel->description = _("Background texture configuration for windows,\n" "menus and icons.");
+	panel->common.description = _("Background texture configuration for windows,\n" "menus and icons.");
 
 	panel->parent = parent;
 
-	panel->callbacks.createWidgets = createPanel;
-	panel->callbacks.updateDomain = storeData;
-	panel->callbacks.prepareForClose = prepareForClose;
-	panel->callbacks.showPanel = showPanel;
-	panel->callbacks.automaticLayout = True;
+	panel->common.callbacks.createWidgets = createPanel;
+	panel->common.callbacks.updateDomain = storeData;
+	panel->common.callbacks.prepareForClose = prepareForClose;
+	panel->common.callbacks.showPanel = showPanel;
+	panel->common.callbacks.automaticLayout = True;
 
 	AddSection(panel, ICON_FILE);
 

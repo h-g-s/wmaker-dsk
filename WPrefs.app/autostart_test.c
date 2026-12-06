@@ -78,11 +78,11 @@ static void testPanel(WMScreen *screen)
 		window = WMCreateWindow(screen, "autostartTest");
 		WMRealizeWidget(window);
 		panel = (_Panel *)InitAutostart(window);
-		assert(panel->callbacks.automaticLayout);
+		assert(panel->common.callbacks.automaticLayout);
 		createPanel((Panel *)panel);
-		size = WMGetBoxMinimumSize(panel->box);
+		size = WMGetBoxMinimumSize(panel->common.box);
 		WMResizeWidget(window, size.width + 4, size.height + 4);
-		checkBounds(WMWidgetView(panel->box));
+		checkBounds(WMWidgetView(panel->common.box));
 
 		assert(WMGetListNumberOfRows(panel->itemLs) == 4);
 		assert(row(panel, 0)->noRelaunch && row(panel, 0)->enabled && row(panel, 0)->delay == 0);
@@ -126,7 +126,7 @@ static void testPanel(WMScreen *screen)
 		selectRow(panel, 3);
 		WMPerformButtonClick(panel->removeB);
 		assert(WMGetListNumberOfRows(panel->itemLs) == 5);
-		checkBounds(WMWidgetView(panel->box));
+		checkBounds(WMWidgetView(panel->common.box));
 
 		/* Blank commands are dropped; invalid entries are kept in place. */
 		storeData(panel);

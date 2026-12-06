@@ -133,13 +133,13 @@ static void testPanel(WMScreen *screen)
 		window = WMCreateWindow(screen, "hotCornerTest");
 		WMRealizeWidget(window);
 		panel = (_Panel *)InitHotCornerShortcuts(window);
-		assert(panel->callbacks.automaticLayout);
+		assert(panel->common.callbacks.automaticLayout);
 		createPanel((Panel *)panel);
-		size = WMGetBoxMinimumSize(panel->box);
+		size = WMGetBoxMinimumSize(panel->common.box);
 		assert(size.width > previous.width && size.height > previous.height);
 		previous = size;
 		WMResizeWidget(window, size.width + 4, size.height + 4);
-		checkBounds(WMWidgetView(panel->box));
+		checkBounds(WMWidgetView(panel->common.box));
 		assert(WMGetButtonSelected(panel->hcB));
 		assert(WMGetButtonSelected(panel->hcdelayB[1]));
 		for (int corner = 0; corner < 4; corner++)
@@ -210,9 +210,9 @@ static void testPanel(WMScreen *screen)
 
 			WMResizeWidget(window, size.width + 204, size.height + 204);
 			assert(WMWidgetWidth(panel->hcactionsT[0]) > width);
-			checkBounds(WMWidgetView(panel->box));
+			checkBounds(WMWidgetView(panel->common.box));
 			WMResizeWidget(window, size.width + 4, size.height + 4);
-			checkBounds(WMWidgetView(panel->box));
+			checkBounds(WMWidgetView(panel->common.box));
 		}
 		WMRemoveNotificationObserver(panel);
 		WMDestroyWidget(window);

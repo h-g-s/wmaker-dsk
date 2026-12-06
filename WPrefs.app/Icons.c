@@ -54,13 +54,7 @@ static const char icon_position_dbvalue[][4] = {
 };
 
 typedef struct _Panel {
-	WMBox *box;
-
-	char *sectionName;
-
-	char *description;
-
-	CallbackRec callbacks;
+	PanelRec common;
 
 	WMWidget *parent;
 
@@ -187,8 +181,8 @@ static void createPanel(Panel * p)
 	int i;
 	char buf[16];
 
-	panel->box = WPrefsCreatePanelBox(panel->parent);
-	columns = WMCreateBox(panel->box);
+	panel->common.box = WPrefsCreatePanelBox(panel->parent);
+	columns = WMCreateBox(panel->common.box);
 	WMSetBoxHorizontal(columns, True);
 	left = WMCreateBox(columns);
 	right = WMCreateBox(columns);
@@ -294,14 +288,14 @@ static void createPanel(Panel * p)
 	WPrefsPackGroup(right, &options, True, 0);
 	WMPackBoxSubview(columns, left, WMGetBoxMinimumSize(left), True, 12);
 	WMPackBoxSubview(columns, right, WMGetBoxMinimumSize(right), True, 0);
-	WMPackBoxSubview(panel->box, columns, WMGetBoxMinimumSize(columns), True, 0);
+	WMPackBoxSubview(panel->common.box, columns, WMGetBoxMinimumSize(columns), True, 0);
 	WMMapSubwidgets(left);
 	WMMapSubwidgets(right);
 	WMMapSubwidgets(columns);
 	WMReleaseFont(font);
 
-	WMRealizeWidget(panel->box);
-	WMMapSubwidgets(panel->box);
+	WMRealizeWidget(panel->common.box);
+	WMMapSubwidgets(panel->common.box);
 
 	showData(panel);
 }
@@ -337,16 +331,16 @@ Panel *InitIcons(WMWidget *parent)
 
 	panel = wmalloc(sizeof(_Panel));
 
-	panel->sectionName = _("Icon Preferences");
+	panel->common.sectionName = _("Icon Preferences");
 
-	panel->description = _("Icon/Miniwindow handling options. Icon positioning\n"
+	panel->common.description = _("Icon/Miniwindow handling options. Icon positioning\n"
 			       "area, sizes of icons, miniaturization animation style.");
 
 	panel->parent = parent;
 
-	panel->callbacks.createWidgets = createPanel;
-	panel->callbacks.automaticLayout = True;
-	panel->callbacks.updateDomain = storeData;
+	panel->common.callbacks.createWidgets = createPanel;
+	panel->common.callbacks.automaticLayout = True;
+	panel->common.callbacks.updateDomain = storeData;
 
 	AddSection(panel, ICON_FILE);
 

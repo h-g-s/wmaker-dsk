@@ -21,12 +21,7 @@
 #include "WallpaperChooser.h"
 
 typedef struct _Panel {
-	WMBox *box;
-	char *sectionName;
-
-	char *description;
-
-	CallbackRec callbacks;
+	PanelRec common;
 
 	WMWidget *parent;
 
@@ -70,14 +65,14 @@ static void createPanel(Panel *p)
 	_Panel *panel = (_Panel *)p;
 	WMBox *box;
 
-	panel->box = WPrefsCreatePanelBox(panel->parent);
-	panel->chooser = WallpaperChooserCreate(panel->box);
+	panel->common.box = WPrefsCreatePanelBox(panel->parent);
+	panel->chooser = WallpaperChooserCreate(panel->common.box);
 	WallpaperChooserSetApplyHook(panel->chooser, wallpaperApplied, panel);
 	box = WallpaperChooserGetBox(panel->chooser);
-	WMPackBoxSubview(panel->box, box, WallpaperChooserGetMinimumSize(panel->chooser), True, 0);
-	WMRealizeWidget(panel->box);
+	WMPackBoxSubview(panel->common.box, box, WallpaperChooserGetMinimumSize(panel->chooser), True, 0);
+	WMRealizeWidget(panel->common.box);
 	WMMapSubwidgets(box);
-	WMMapSubwidgets(panel->box);
+	WMMapSubwidgets(panel->common.box);
 }
 
 Panel *InitWallpaper(WMWidget *parent)
@@ -86,18 +81,18 @@ Panel *InitWallpaper(WMWidget *parent)
 
 	panel = wmalloc(sizeof(_Panel));
 
-	panel->sectionName = _("Wallpaper");
+	panel->common.sectionName = _("Wallpaper");
 
-	panel->description = _("Choose the desktop background image, how it\n"
+	panel->common.description = _("Choose the desktop background image, how it\n"
 			       "is placed and on which monitor it is shown.");
 
 	panel->parent = parent;
 	panel->applied = WMCreatePLDictionary(NULL, NULL);
 
-	panel->callbacks.createWidgets = createPanel;
-	panel->callbacks.automaticLayout = True;
-	panel->callbacks.updateDomain = storeData;
-	panel->callbacks.showPanel = showPanel;
+	panel->common.callbacks.createWidgets = createPanel;
+	panel->common.callbacks.automaticLayout = True;
+	panel->common.callbacks.updateDomain = storeData;
+	panel->common.callbacks.showPanel = showPanel;
 
 	AddSection(panel, ICON_FILE);
 

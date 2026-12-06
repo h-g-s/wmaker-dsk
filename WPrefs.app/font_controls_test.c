@@ -96,13 +96,13 @@ static void testFocusPanel(WMScreen *screen)
 		window = WMCreateWindow(screen, "focusTest");
 		WMRealizeWidget(window);
 		panel = (_Panel *)InitFocus(window);
-		assert(panel->callbacks.automaticLayout);
+		assert(panel->common.callbacks.automaticLayout);
 		createPanel((Panel *)panel);
-		size = WMGetBoxMinimumSize(panel->box);
+		size = WMGetBoxMinimumSize(panel->common.box);
 		assert(size.width > previous.width && size.height > previous.height);
 		previous = size;
 		WMResizeWidget(window, size.width + 4, size.height + 4);
-		checkFocusBounds(WMWidgetView(panel->box));
+		checkFocusBounds(WMWidgetView(panel->common.box));
 		assert(WMGetButtonSelected(panel->kfocB[0]));
 		assert(WMGetButtonSelected(panel->autB));
 		for (int j = 0; j < 5; j++)

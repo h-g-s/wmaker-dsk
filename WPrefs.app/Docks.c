@@ -55,13 +55,7 @@ static const struct {
 };
 
 typedef struct _Panel {
-	WMBox *box;
-
-	char *sectionName;
-
-	char *description;
-
-	CallbackRec callbacks;
+	PanelRec common;
 
 	WMWidget *parent;
 
@@ -179,8 +173,8 @@ static void createPanel(Panel *p)
 		xis = scaled;
 	}
 
-	panel->box = WPrefsCreatePanelBox(panel->parent);
-	columns = WMCreateBox(panel->box);
+	panel->common.box = WPrefsCreatePanelBox(panel->parent);
+	columns = WMCreateBox(panel->common.box);
 	WMSetBoxHorizontal(columns, True);
 	delays = WMCreateBox(columns);
 
@@ -266,7 +260,7 @@ static void createPanel(Panel *p)
 	}
 
 	WPrefsPackGroup(columns, &dock, False, 0);
-	WMPackBoxSubview(panel->box, columns, WMGetBoxMinimumSize(columns), True, 0);
+	WMPackBoxSubview(panel->common.box, columns, WMGetBoxMinimumSize(columns), True, 0);
 	WMMapSubwidgets(delays);
 	WMMapSubwidgets(columns);
 	WMReleaseFont(font);
@@ -275,8 +269,8 @@ static void createPanel(Panel *p)
 	if (xis)
 		RReleaseImage(xis);
 
-	WMRealizeWidget(panel->box);
-	WMMapSubwidgets(panel->box);
+	WMRealizeWidget(panel->common.box);
+	WMMapSubwidgets(panel->common.box);
 
 	showData(panel);
 }
@@ -321,16 +315,16 @@ Panel *InitDocks(WMWidget *parent)
 	panel = wmalloc(sizeof(_Panel));
 	memset(panel, 0, sizeof(_Panel));
 
-	panel->sectionName = _("Dock Preferences");
+	panel->common.sectionName = _("Dock Preferences");
 
-	panel->description = _("Dock and clip features.\n"
+	panel->common.description = _("Dock and clip features.\n"
 			       "Enable/disable the Dock and Clip, and tune some delays.");
 
 	panel->parent = parent;
 
-	panel->callbacks.createWidgets = createPanel;
-	panel->callbacks.automaticLayout = True;
-	panel->callbacks.updateDomain = storeData;
+	panel->common.callbacks.createWidgets = createPanel;
+	panel->common.callbacks.automaticLayout = True;
+	panel->common.callbacks.updateDomain = storeData;
 
 	AddSection(panel, ICON_FILE);
 

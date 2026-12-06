@@ -149,12 +149,7 @@ static struct expert_option {
 
 
 typedef struct _Panel {
-	WMBox *box;
-	char *sectionName;
-
-	char *description;
-
-	CallbackRec callbacks;
+	PanelRec common;
 
 	WMWidget *parent;
 
@@ -361,14 +356,14 @@ static void createPanel(Panel *p)
 	int rowWidth = 480 * WMAX(17, WMFontHeight(font)) / 17;
 	int i, state;
 
-	panel->box = WPrefsCreatePanelBox(panel->parent);
+	panel->common.box = WPrefsCreatePanelBox(panel->parent);
 
-	sv = WMCreateScrollView(panel->box);
+	sv = WMCreateScrollView(panel->common.box);
 	WMSetScrollViewRelief(sv, WRSunken);
 	WMSetScrollViewHasVerticalScroller(sv, True);
 	WMSetScrollViewHasHorizontalScroller(sv, False);
 
-	f = WMCreateBox(panel->box);
+	f = WMCreateBox(panel->common.box);
 	WMSetBoxBorderWidth(f, 5);
 
 	udb = WMGetStandardUserDefaults();
@@ -460,11 +455,11 @@ static void createPanel(Panel *p)
 	panel->contentSize = WMGetBoxMinimumSize(f);
 	WMResizeWidget(f, panel->contentSize.width, panel->contentSize.height);
 	WMSetScrollViewContentView(sv, WMWidgetView(f));
-	WMPackBoxSubview(panel->box, sv,
+	WMPackBoxSubview(panel->common.box, sv,
 			 wmksize(panel->contentSize.width + WMGetScrollerWidth(WMGetScrollViewVerticalScroller(sv)) + 4,
 				 10 * (WMFontHeight(font) + 10)), True, 0);
 	WMMapSubwidgets(f);
-	WMMapSubwidgets(panel->box);
+	WMMapSubwidgets(panel->common.box);
 	/* keep references for the wheel handler and register it */
 	panel->sv = sv;
 	panel->frame = f;
@@ -472,7 +467,7 @@ static void createPanel(Panel *p)
 	WMSetViewNotifySizeChanges(WMWidgetView(sv), True);
 	WMCreateEventHandler(WMWidgetView(sv), ButtonPressMask, scrollViewWheelHandler, panel);
 	WMAddNotificationObserver(scrollViewRealizeObserver, panel, WMViewRealizedNotification, WMWidgetView(sv));
-	WMRealizeWidget(panel->box);
+	WMRealizeWidget(panel->common.box);
 	resizeOptions(panel, NULL);
 	WMReleaseFont(font);
 }
@@ -525,17 +520,17 @@ Panel *InitExpert(WMWidget *parent)
 
 	panel = wmalloc(sizeof(_Panel));
 
-	panel->sectionName = _("Expert User Preferences");
+	panel->common.sectionName = _("Expert User Preferences");
 
-	panel->description = _("Options for people who know what they're doing...\n"
+	panel->common.description = _("Options for people who know what they're doing...\n"
 			       "Also has some other misc. options.");
 
 	panel->parent = parent;
 
-	panel->callbacks.createWidgets = createPanel;
-	panel->callbacks.automaticLayout = True;
-	panel->callbacks.updateDomain = storeDefaults;
-	panel->callbacks.prepareForClose = scrollViewPrepareForClose;
+	panel->common.callbacks.createWidgets = createPanel;
+	panel->common.callbacks.automaticLayout = True;
+	panel->common.callbacks.updateDomain = storeDefaults;
+	panel->common.callbacks.prepareForClose = scrollViewPrepareForClose;
 
 	AddSection(panel, ICON_FILE);
 

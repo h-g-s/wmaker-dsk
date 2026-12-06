@@ -26,13 +26,7 @@
 #include <unistd.h>
 
 typedef struct _Panel {
-	WMBox *box;
-
-	char *sectionName;
-
-	char *description;
-
-	CallbackRec callbacks;
+	PanelRec common;
 
 	WMWidget *parent;
 
@@ -169,8 +163,8 @@ static void createPanel(Panel * p)
 	};
 	int i, j;
 
-	panel->box = WPrefsCreatePanelBox(panel->parent);
-	navigation = WPrefsCreateGroup(panel->box, _("Workspace Navigation"));
+	panel->common.box = WPrefsCreatePanelBox(panel->parent);
+	navigation = WPrefsCreateGroup(panel->common.box, _("Workspace Navigation"));
 	for (i = 0; i < wlengthof(options); i++) {
 		WMBox *row = WMCreateBox(navigation.content);
 		WMLabel *icon = WMCreateLabel(row);
@@ -207,10 +201,10 @@ static void createPanel(Panel * p)
 				 i == wlengthof(options) - 1 ? 0 : 10);
 		WMMapSubwidgets(row);
 	}
-	WPrefsPackGroup(panel->box, &navigation, True, 0);
+	WPrefsPackGroup(panel->common.box, &navigation, True, 0);
 
 	{
-		WPrefsGroup monitors = WPrefsCreateGroup(panel->box, _("Monitors"));
+		WPrefsGroup monitors = WPrefsCreateGroup(panel->common.box, _("Monitors"));
 		WMButton *button = WMCreateCommandButton(monitors.content);
 		WMLabel *label = WMCreateLabel(monitors.content);
 
@@ -219,12 +213,12 @@ static void createPanel(Panel * p)
 		WMSetButtonText(button, _("Configure Monitors..."));
 		WMSetButtonAction(button, launchMonitors, NULL);
 		WPrefsPackButton(monitors.content, button, 0);
-		WPrefsPackGroup(panel->box, &monitors, False, 0);
+		WPrefsPackGroup(panel->common.box, &monitors, False, 0);
 		WMMapSubwidgets(monitors.content);
 	}
 
-	WMRealizeWidget(panel->box);
-	WMMapSubwidgets(panel->box);
+	WMRealizeWidget(panel->common.box);
+	WMMapSubwidgets(panel->common.box);
 
 	showData(panel);
 }
@@ -248,16 +242,16 @@ Panel *InitWorkspace(WMWidget *parent)
 
 	panel = wmalloc(sizeof(_Panel));
 
-	panel->sectionName = _("Workspace Preferences");
+	panel->common.sectionName = _("Workspace Preferences");
 
-	panel->description = _("Workspace navigation features\n"
+	panel->common.description = _("Workspace navigation features\n"
 			       "and workspace name display settings.");
 
 	panel->parent = parent;
 
-	panel->callbacks.createWidgets = createPanel;
-	panel->callbacks.automaticLayout = True;
-	panel->callbacks.updateDomain = storeData;
+	panel->common.callbacks.createWidgets = createPanel;
+	panel->common.callbacks.automaticLayout = True;
+	panel->common.callbacks.updateDomain = storeData;
 
 	AddSection(panel, ICON_FILE);
 

@@ -119,18 +119,18 @@ static void testPanel(WMScreen *screen)
 		WMRealizeWidget(testWindow);
 		panel = (_Panel *)InitMouseSettings(testWindow);
 		beforeDelay = WINGsConfiguration.doubleClickDelay;
-		assert(panel->callbacks.automaticLayout);
+		assert(panel->common.callbacks.automaticLayout);
 		createPanel((Panel *)panel);
 		assert(WINGsConfiguration.doubleClickDelay == beforeDelay);
 		showPanel(panel);
 		assert(WINGsConfiguration.doubleClickDelay == 320);
 		XGetPointerControl(screen->display, &n, &d, &threshold);
 		assert(n == originalN && d == originalD && threshold == originalThreshold);
-		size = WMGetBoxMinimumSize(panel->box);
+		size = WMGetBoxMinimumSize(panel->common.box);
 		assert(size.width > previous.width && size.height > previous.height);
 		previous = size;
 		WMResizeWidget(testWindow, size.width + 4, size.height + 4);
-		checkBounds(WMWidgetView(panel->box));
+		checkBounds(WMWidgetView(panel->common.box));
 		assert(WMGetLabelImage(panel->speedL)->height > previousImageHeight);
 		previousImageHeight = WMGetLabelImage(panel->speedL)->height;
 		assert(GetDoubleTestPreferredSize(panel->tester).height <= WMWidgetHeight(panel->tester));
@@ -189,9 +189,9 @@ static void testPanel(WMScreen *screen)
 
 			WMResizeWidget(testWindow, size.width + 204, size.height + 204);
 			assert(WMWidgetWidth(panel->mouse_action[0].popup) > width);
-			checkBounds(WMWidgetView(panel->box));
+			checkBounds(WMWidgetView(panel->common.box));
 			WMResizeWidget(testWindow, size.width + 4, size.height + 4);
-			checkBounds(WMWidgetView(panel->box));
+			checkBounds(WMWidgetView(panel->common.box));
 		}
 		WMRemoveNotificationObserver(panel);
 		WMDestroyWidget(testWindow);

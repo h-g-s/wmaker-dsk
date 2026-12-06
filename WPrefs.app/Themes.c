@@ -23,11 +23,7 @@
 #include <unistd.h>
 
 typedef struct _Panel {
-	WMBox *box;
-
-	char *sectionName;
-
-	CallbackRec callbacks;
+	PanelRec common;
 
 	WMWidget *parent;
 
@@ -129,31 +125,31 @@ static void createPanel(Panel * p)
 {
 	_Panel *panel = (_Panel *) p;
 
-	panel->box = WMCreateBox(panel->parent);
-	WMSetViewExpandsToParent(WMWidgetView(panel->box), 2, 2, 2, 2);
+	panel->common.box = WMCreateBox(panel->parent);
+	WMSetViewExpandsToParent(WMWidgetView(panel->common.box), 2, 2, 2, 2);
 
-	panel->saveB = WMCreateCommandButton(panel->box);
+	panel->saveB = WMCreateCommandButton(panel->common.box);
 	WMResizeWidget(panel->saveB, 154, 24);
 	WMMoveWidget(panel->saveB, 15, 10);
 	WMSetButtonText(panel->saveB, _("Save Current Theme"));
 
-	panel->list = WMCreateList(panel->box);
+	panel->list = WMCreateList(panel->common.box);
 	WMResizeWidget(panel->list, 154, 150);
 	WMMoveWidget(panel->list, 15, 40);
 
-	panel->loadB = WMCreateCommandButton(panel->box);
+	panel->loadB = WMCreateCommandButton(panel->common.box);
 	WMResizeWidget(panel->loadB, 74, 24);
 	WMMoveWidget(panel->loadB, 15, 200);
 	WMSetButtonText(panel->loadB, _("Load"));
 
-	panel->instB = WMCreateCommandButton(panel->box);
+	panel->instB = WMCreateCommandButton(panel->common.box);
 	WMResizeWidget(panel->instB, 74, 24);
 	WMMoveWidget(panel->instB, 95, 200);
 	WMSetButtonText(panel->instB, _("Install"));
 
     /**************** Tile of the day ****************/
 
-	panel->totF = WMCreateFrame(panel->box);
+	panel->totF = WMCreateFrame(panel->common.box);
 	WMResizeWidget(panel->totF, 210, 105);
 	WMMoveWidget(panel->totF, 240, 10);
 	WMSetFrameTitle(panel->totF, _("Tile of The Day"));
@@ -173,7 +169,7 @@ static void createPanel(Panel * p)
 
     /**************** Bar of the day ****************/
 
-	panel->botF = WMCreateFrame(panel->box);
+	panel->botF = WMCreateFrame(panel->common.box);
 	WMResizeWidget(panel->botF, 315, 95);
 	WMMoveWidget(panel->botF, 190, 125);
 	WMSetFrameTitle(panel->botF, _("Bar of The Day"));
@@ -191,8 +187,8 @@ static void createPanel(Panel * p)
 
 	WMMapSubwidgets(panel->botF);
 
-	WMRealizeWidget(panel->box);
-	WMMapSubwidgets(panel->box);
+	WMRealizeWidget(panel->common.box);
+	WMMapSubwidgets(panel->common.box);
 
 	showData(panel);
 }
@@ -207,12 +203,12 @@ Panel *InitThemes(WMWidget *parent)
 
 	panel = wmalloc(sizeof(_Panel));
 
-	panel->sectionName = _("Themes");
+	panel->common.sectionName = _("Themes");
 
 	panel->parent = parent;
 
-	panel->callbacks.createWidgets = createPanel;
-	panel->callbacks.updateDomain = storeData;
+	panel->common.callbacks.createWidgets = createPanel;
+	panel->common.callbacks.updateDomain = storeData;
 
 	AddSection(panel, ICON_FILE);
 

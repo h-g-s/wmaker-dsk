@@ -52,12 +52,7 @@ typedef enum {
 #define MAX_SECTION_SIZE 4
 
 typedef struct _Panel {
-	WMBox *box;
-	char *sectionName;
-
-	char *description;
-
-	CallbackRec callbacks;
+	PanelRec common;
 	WMWidget *parent;
 
 	WMFont *boldFont;
@@ -511,13 +506,13 @@ static void layoutInstructions(_Panel *panel)
 	int height = WMWidgetHeight(panel->optionsF) - WMFontHeight(panel->normalFont) - 18;
 	int minimum = WMGetBoxMinimumSize(panel->preferences.box).width;
 
-	for (WMView *view = W_VIEW(panel->box)->parent; view; view = view->parent) {
+	for (WMView *view = W_VIEW(panel->common.box)->parent; view; view = view->parent) {
 		if (view->self && WMWidgetClass(view->self) == WC_ScrollView) {
 			WMSize visible = WMGetScrollViewVisibleRect(view->self).size;
 
-			width = WMIN(width, (int)visible.width - W_VIEW(panel->box)->pos.x -
+			width = WMIN(width, (int)visible.width - W_VIEW(panel->common.box)->pos.x -
 				     W_VIEW(panel->optionsF)->pos.x - 20);
-			height = WMIN(height, (int)visible.height - W_VIEW(panel->box)->pos.y -
+			height = WMIN(height, (int)visible.height - W_VIEW(panel->common.box)->pos.y -
 				      W_VIEW(panel->optionsF)->pos.y - WMFontHeight(panel->normalFont) - 18);
 			break;
 		}
@@ -662,9 +657,9 @@ static void createPanel(_Panel * p)
 		XFreeGC(dpy, gc);
 	}
 
-	panel->box = WPrefsCreatePanelBox(panel->parent);
-	WMSetBoxHorizontal(panel->box, True);
-	panel->paletteBox = WMCreateBox(panel->box);
+	panel->common.box = WPrefsCreatePanelBox(panel->parent);
+	WMSetBoxHorizontal(panel->common.box, True);
+	panel->paletteBox = WMCreateBox(panel->common.box);
 
 	panel->typeP = WMCreatePopUpButton(panel->paletteBox);
 
@@ -678,7 +673,7 @@ static void createPanel(_Panel * p)
 
 	{
 		WEditMenu *pad;
-		WMScrollView *sview = WMCreateScrollView(panel->box);
+		WMScrollView *sview = WMCreateScrollView(panel->common.box);
 
 		WMSetScrollViewHasVerticalScroller(sview, True);
 		WMSetScrollViewRelief(sview, WRFlat);
@@ -709,7 +704,7 @@ static void createPanel(_Panel * p)
 		ItemData *data;
 		WMScrollView *sview;
 
-		sview = WMCreateScrollView(panel->box);
+		sview = WMCreateScrollView(panel->common.box);
 		WMSetScrollViewHasVerticalScroller(sview, True);
 
 		pad = makeFactoryMenu(sview);
@@ -763,7 +758,7 @@ static void createPanel(_Panel * p)
 		ItemData *data;
 		WMScrollView *sview;
 
-		sview = WMCreateScrollView(panel->box);
+		sview = WMCreateScrollView(panel->common.box);
 		WMSetScrollViewHasVerticalScroller(sview, True);
 
 		pad = makeFactoryMenu(sview);
@@ -835,7 +830,7 @@ static void createPanel(_Panel * p)
 		panel->factory[2] = pad;
 	}
 
-	panel->optionsF = WMCreateFrame(panel->box);
+	panel->optionsF = WMCreateFrame(panel->common.box);
 	width = 26 * WMWidthOfString(font, "M", 1) + 8;
 
 	/* command */
@@ -1145,15 +1140,15 @@ static void createPanel(_Panel * p)
 			WMSetViewExpandsToParent(WMWidgetView(panel->itemPad[i]), 0, 0, 0, 0);
 		}
 		WMPackBoxSubview(panel->paletteBox, panel->padHost, wmksize(paletteWidth, rows * 10 + 4), True, 0);
-		WMPackBoxSubview(panel->box, panel->paletteBox, WMGetBoxMinimumSize(panel->paletteBox), False, 12);
-		WMPackBoxSubview(panel->box, panel->optionsF, panel->optionSize, True, 0);
+		WMPackBoxSubview(panel->common.box, panel->paletteBox, WMGetBoxMinimumSize(panel->paletteBox), False, 12);
+		WMPackBoxSubview(panel->common.box, panel->optionsF, panel->optionSize, True, 0);
 		WMSetViewNotifySizeChanges(WMWidgetView(panel->optionsF), True);
 		WMAddNotificationObserver(optionsResized, panel, WMViewSizeDidChangeNotification, WMWidgetView(panel->optionsF));
 		WMSetViewNotifySizeChanges(WMWidgetView(panel->padHost), True);
 		WMAddNotificationObserver(paletteResized, panel, WMViewSizeDidChangeNotification, WMWidgetView(panel->padHost));
 		layoutOptions(panel, False);
 		paletteResized(panel, NULL);
-		for (WMView *view = W_VIEW(panel->box)->parent; view; view = view->parent) {
+		for (WMView *view = W_VIEW(panel->common.box)->parent; view; view = view->parent) {
 			if (view->self && WMWidgetClass(view->self) == WC_ScrollView) {
 				WMSetViewNotifySizeChanges(view, True);
 				WMAddNotificationObserver(optionsResized, panel, WMViewSizeDidChangeNotification, view);
@@ -1162,14 +1157,14 @@ static void createPanel(_Panel * p)
 		}
 	}
 	WMMapSubwidgets(panel->paletteBox);
-	WMMapSubwidgets(panel->box);
+	WMMapSubwidgets(panel->common.box);
 	for (int type = 0; type < LastInfo; type++)
 		for (int i = 0; i < MAX_SECTION_SIZE && panel->sections[type][i]; i++)
 			WMUnmapWidget(panel->sections[type][i]);
 	WMUnmapWidget(panel->paramF);
 	WMUnmapWidget(panel->quickB);
 	WMMapWidget(panel->instructionsV);
-	WMRealizeWidget(panel->box);
+	WMRealizeWidget(panel->common.box);
 	for (int i = 0; i < 3; i++)
 		WMUnmapWidget(panel->itemPad[i]);
 	changedItemPad(panel->typeP, panel);
@@ -2190,12 +2185,12 @@ static void storeData(_Panel * panel)
 static void showMenus(_Panel * panel)
 {
 	if (!panel->loaded) {
-		WMPoint pos = WMGetViewScreenPosition(WMWidgetView(panel->box));
+		WMPoint pos = WMGetViewScreenPosition(WMWidgetView(panel->common.box));
 
 		panel->loaded = True;
 		showData(panel);
 		if (pos.x < 200)
-			pos.x += WMWidgetWidth(panel->box) + 20;
+			pos.x += WMWidgetWidth(panel->common.box) + 20;
 		else
 			pos.x = 10;
 		pos.y = WMAX(pos.y - 100, 0);
@@ -2218,18 +2213,18 @@ Panel *InitMenu(WMWidget *parent)
 
 	panel = wmalloc(sizeof(_Panel));
 
-	panel->sectionName = _("Applications Menu Definition");
+	panel->common.sectionName = _("Applications Menu Definition");
 
-	panel->description = _("Edit the applications menu and its behavior.");
+	panel->common.description = _("Edit the applications menu and its behavior.");
 
 	panel->parent = parent;
 	WMAddTimerHandler(1500, preloadMenuIcons, NULL);
 
-	panel->callbacks.createWidgets = createPanel;
-	panel->callbacks.updateDomain = storeData;
-	panel->callbacks.showPanel = showMenus;
-	panel->callbacks.hidePanel = hideMenus;
-	panel->callbacks.automaticLayout = True;
+	panel->common.callbacks.createWidgets = createPanel;
+	panel->common.callbacks.updateDomain = storeData;
+	panel->common.callbacks.showPanel = showMenus;
+	panel->common.callbacks.hidePanel = hideMenus;
+	panel->common.callbacks.automaticLayout = True;
 
 	AddSection(panel, ICON_FILE);
 

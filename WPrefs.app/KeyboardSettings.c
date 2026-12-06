@@ -21,13 +21,7 @@
 #include "WPrefs.h"
 
 typedef struct _Panel {
-	WMBox *box;
-
-	char *sectionName;
-
-	char *description;
-
-	CallbackRec callbacks;
+	PanelRec common;
 
 	WMWidget *parent;
 
@@ -57,11 +51,11 @@ static void createPanel(Panel * p)
 	color = WMDarkGrayColor(scr);
 	font = WMSystemFontOfSize(scr, 10);
 
-	panel->box = WMCreateBox(panel->parent);
-	WMSetViewExpandsToParent(WMWidgetView(panel->box), 2, 2, 2, 2);
+	panel->common.box = WMCreateBox(panel->parent);
+	WMSetViewExpandsToParent(WMWidgetView(panel->common.box), 2, 2, 2, 2);
 
     /**************** Initial Key Repeat ***************/
-	panel->delaF = WMCreateFrame(panel->box);
+	panel->delaF = WMCreateFrame(panel->common.box);
 	WMResizeWidget(panel->delaF, 495, 60);
 	WMMoveWidget(panel->delaF, 15, 10);
 	WMSetFrameTitle(panel->delaF, _("Initial Key Repeat"));
@@ -102,7 +96,7 @@ static void createPanel(Panel * p)
 	WMMapSubwidgets(panel->delaF);
 
     /**************** Key Repeat Rate ***************/
-	panel->rateF = WMCreateFrame(panel->box);
+	panel->rateF = WMCreateFrame(panel->common.box);
 	WMResizeWidget(panel->rateF, 495, 60);
 	WMMoveWidget(panel->rateF, 15, 95);
 	WMSetFrameTitle(panel->rateF, _("Key Repeat Rate"));
@@ -142,7 +136,7 @@ static void createPanel(Panel * p)
 
 	WMMapSubwidgets(panel->rateF);
 
-	panel->testT = WMCreateTextField(panel->box);
+	panel->testT = WMCreateTextField(panel->common.box);
 	WMResizeWidget(panel->testT, 480, 20);
 	WMMoveWidget(panel->testT, 20, 180);
 	WMSetTextFieldText(panel->testT, _("Type here to test"));
@@ -150,8 +144,8 @@ static void createPanel(Panel * p)
 	WMReleaseColor(color);
 	WMReleaseFont(font);
 
-	WMRealizeWidget(panel->box);
-	WMMapSubwidgets(panel->box);
+	WMRealizeWidget(panel->common.box);
+	WMMapSubwidgets(panel->common.box);
 }
 
 Panel *InitKeyboardSettings(WMWidget *parent)
@@ -160,13 +154,13 @@ Panel *InitKeyboardSettings(WMWidget *parent)
 
 	panel = wmalloc(sizeof(_Panel));
 
-	panel->sectionName = _("Keyboard Preferences");
+	panel->common.sectionName = _("Keyboard Preferences");
 
-	panel->description = _("Not done");
+	panel->common.description = _("Not done");
 
 	panel->parent = parent;
 
-	panel->callbacks.createWidgets = createPanel;
+	panel->common.callbacks.createWidgets = createPanel;
 
 	AddSection(panel, ICON_FILE);
 

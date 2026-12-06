@@ -43,10 +43,7 @@ typedef struct {
 } AutostartItem;
 
 typedef struct _Panel {
-	WMBox *box;
-	char *sectionName;
-	char *description;
-	CallbackRec callbacks;
+	PanelRec common;
 	WMWidget *parent;
 
 	WMList *itemLs;
@@ -492,9 +489,9 @@ static void createPanel(Panel *p)
 	panel->gray = WMGrayColor(scr);
 	rowHeight = WMFontHeight(panel->font) + 6;
 
-	panel->box = WPrefsCreatePanelBox(panel->parent);
+	panel->common.box = WPrefsCreatePanelBox(panel->parent);
 
-	order = WPrefsCreateGroup(panel->box, _("Startup Order"));
+	order = WPrefsCreateGroup(panel->common.box, _("Startup Order"));
 	listRow = createRow(order.content);
 	panel->itemLs = WMCreateList(listRow);
 	WMHangData(panel->itemLs, panel);
@@ -524,9 +521,9 @@ static void createPanel(Panel *p)
 	WMMapSubwidgets(buttons);
 	WMPackBoxSubview(order.content, listRow, WMGetBoxMinimumSize(listRow), True, 0);
 	WMMapSubwidgets(listRow);
-	WPrefsPackGroup(panel->box, &order, True, 10);
+	WPrefsPackGroup(panel->common.box, &order, True, 10);
 
-	editor = WPrefsCreateGroup(panel->box, _("Selected Command"));
+	editor = WPrefsCreateGroup(panel->common.box, _("Selected Command"));
 	row = createRow(editor.content);
 	label = WMCreateLabel(row);
 	WMSetLabelText(label, _("Command:"));
@@ -595,10 +592,10 @@ static void createPanel(Panel *p)
 				"The autostart script is still run before this list."));
 	size = WMGetLabelPreferredSizeForWidth(label, WMGetBoxMinimumSize(editor.content).width);
 	WMPackBoxSubview(editor.content, label, size, False, 0);
-	WPrefsPackGroup(panel->box, &editor, False, 0);
+	WPrefsPackGroup(panel->common.box, &editor, False, 0);
 
-	WMRealizeWidget(panel->box);
-	WMMapSubwidgets(panel->box);
+	WMRealizeWidget(panel->common.box);
+	WMMapSubwidgets(panel->common.box);
 	showData(panel);
 }
 
@@ -606,13 +603,13 @@ Panel *InitAutostart(WMWidget *parent)
 {
 	_Panel *panel = wmalloc(sizeof(_Panel));
 
-	panel->sectionName = _("Autostart Preferences");
-	panel->description = _("Commands started with Window Maker, their order,\n"
+	panel->common.sectionName = _("Autostart Preferences");
+	panel->common.description = _("Commands started with Window Maker, their order,\n"
 			       "priority, delay and restart behavior.");
 	panel->parent = parent;
-	panel->callbacks.createWidgets = createPanel;
-	panel->callbacks.automaticLayout = True;
-	panel->callbacks.updateDomain = storeData;
+	panel->common.callbacks.createWidgets = createPanel;
+	panel->common.callbacks.automaticLayout = True;
+	panel->common.callbacks.updateDomain = storeData;
 
 	AddSection(panel, ICON_FILE);
 	return panel;

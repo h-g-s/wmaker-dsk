@@ -93,12 +93,7 @@ typedef struct {
 } PreviewEntry;
 
 typedef struct _Panel {
-	WMBox *box;
-	char *sectionName;
-
-	char *description;
-
-	CallbackRec callbacks;
+	PanelRec common;
 
 	WMWidget *parent;
 
@@ -487,14 +482,14 @@ static PreviewEntry *previewEntry(FontRow *row, int familyIndex, FcPattern *patt
 		wwarning(_("could not serialize font preview"));
 		return NULL;
 	}
-	font = WMCreateFont(WMWidgetScreen(panel->box), name);
+	font = WMCreateFont(WMWidgetScreen(panel->common.box), name);
 	if (!font)
 		wwarning(_("could not load font: %s"), name);
 	FcStrFree((FcChar8 *)name);
 	if (!font)
 		return NULL;
 	if (entry->font) {
-		releasePreviewImages(WMWidgetScreen(panel->box), entry);
+		releasePreviewImages(WMWidgetScreen(panel->common.box), entry);
 		WMReleaseFont(entry->font);
 	}
 	entry->family = familyIndex;
@@ -784,7 +779,7 @@ static void closeFamilyPopup(_Panel *panel)
 
 	if (!row)
 		return;
-	display = WMScreenDisplay(WMWidgetScreen(panel->box));
+	display = WMScreenDisplay(WMWidgetScreen(panel->common.box));
 	panel->activeRow = NULL;
 	panel->pressed = NULL;
 	if (panel->pointerGrabbed)
@@ -941,7 +936,7 @@ static void openFamilyPopup(WMWidget *widget, void *data)
 
 static void createFamilyPopup(_Panel *panel, int itemHeight)
 {
-	WMScreen *screen = WMWidgetScreen(panel->box);
+	WMScreen *screen = WMWidgetScreen(panel->common.box);
 
 	panel->popup.view = W_CreateUnmanagedTopView(screen);
 	W_ResizeView(panel->popup.view, 1, 1);
@@ -1015,7 +1010,7 @@ static void createPanel(Panel *p)
 	int widths[4], rowHeight, headerHeight;
 
 	lookup_available_fonts(panel);
-	panel->box = WPrefsCreatePanelBox(panel->parent);
+	panel->common.box = WPrefsCreatePanelBox(panel->parent);
 	panel->previewSize = WMAX(24, WMFontHeight(font) * 3 / 4);
 	rowHeight = WMAX(WMFontHeight(font) + 12, panel->previewSize * 3 / 2 + 8);
 	headerHeight = WMFontHeight(font) + 8;
@@ -1027,7 +1022,7 @@ static void createPanel(Panel *p)
 	widths[2] = WMWidthOfString(font, "ABCDEFGHIJKLMN", 14) + 30;
 	widths[3] = WMWidthOfString(font, "000000", 6) + 30;
 
-	table = WMCreateBox(panel->box);
+	table = WMCreateBox(panel->common.box);
 	WMSetBoxHorizontal(table, True);
 	for (int col = 0; col < 4; col++) {
 		WMLabel *header;
@@ -1066,11 +1061,11 @@ static void createPanel(Panel *p)
 		WMPackBoxSubview(table, columns[col], WMGetBoxMinimumSize(columns[col]), col == 1, col < 3 ? 8 : 0);
 		WMMapSubwidgets(columns[col]);
 	}
-	WMPackBoxSubview(panel->box, table, WMGetBoxMinimumSize(table), False, 0);
+	WMPackBoxSubview(panel->common.box, table, WMGetBoxMinimumSize(table), False, 0);
 	WMMapSubwidgets(table);
-	WMMapSubwidgets(panel->box);
+	WMMapSubwidgets(panel->common.box);
 	createFamilyPopup(panel, rowHeight);
-	WMRealizeWidget(panel->box);
+	WMRealizeWidget(panel->common.box);
 	showData(panel);
 	WMReleaseFont(font);
 }
@@ -1090,7 +1085,7 @@ static void prepareForClose(Panel *p)
 		wfree(panel->rows[i].name);
 	for (int i = 0; i < PREVIEW_CACHE_SIZE; i++)
 		if (panel->previewCache[i].font) {
-			releasePreviewImages(WMWidgetScreen(panel->box), &panel->previewCache[i]);
+			releasePreviewImages(WMWidgetScreen(panel->common.box), &panel->previewCache[i]);
 			WMReleaseFont(panel->previewCache[i].font);
 		}
 	for (int i = 0; i < panel->fonts->familyn; i++) {
@@ -1105,14 +1100,14 @@ Panel *InitFontSimple(WMWidget *parent)
 {
 	_Panel *panel = wmalloc(sizeof(_Panel));
 
-	panel->sectionName = _("Font Configuration");
-	panel->description = _("Configure fonts for Window Maker titlebars, menus etc.");
+	panel->common.sectionName = _("Font Configuration");
+	panel->common.description = _("Configure fonts for Window Maker titlebars, menus etc.");
 	panel->parent = parent;
-	panel->callbacks.createWidgets = createPanel;
-	panel->callbacks.updateDomain = storeData;
-	panel->callbacks.hidePanel = hidePanel;
-	panel->callbacks.prepareForClose = prepareForClose;
-	panel->callbacks.automaticLayout = True;
+	panel->common.callbacks.createWidgets = createPanel;
+	panel->common.callbacks.updateDomain = storeData;
+	panel->common.callbacks.hidePanel = hidePanel;
+	panel->common.callbacks.prepareForClose = prepareForClose;
+	panel->common.callbacks.automaticLayout = True;
 	AddSection(panel, ICON_FILE);
 	return panel;
 }

@@ -23,13 +23,7 @@
 #include "FontControls.h"
 
 typedef struct _Panel {
-	WMBox *box;
-
-	char *sectionName;
-
-	char *description;
-
-	CallbackRec callbacks;
+	PanelRec common;
 
 	WMWidget *parent;
 
@@ -188,8 +182,8 @@ static void createPanel(Panel * p)
 	int choiceWidth = 226 * WMAX(17, WMFontHeight(font)) / 17;
 	int i;
 
-	panel->box = WPrefsCreatePanelBox(panel->parent);
-	columns = WMCreateBox(panel->box);
+	panel->common.box = WPrefsCreatePanelBox(panel->parent);
+	columns = WMCreateBox(panel->common.box);
 	WMSetBoxHorizontal(columns, True);
 	left = WMCreateBox(columns);
 	right = WMCreateBox(columns);
@@ -287,15 +281,15 @@ static void createPanel(Panel * p)
 	WPrefsPackGroup(right, &options, True, 0);
 	WMPackBoxSubview(columns, left, WMGetBoxMinimumSize(left), True, 12);
 	WMPackBoxSubview(columns, right, WMGetBoxMinimumSize(right), True, 0);
-	WMPackBoxSubview(panel->box, columns, WMGetBoxMinimumSize(columns), True, 0);
+	WMPackBoxSubview(panel->common.box, columns, WMGetBoxMinimumSize(columns), True, 0);
 	WMMapSubwidgets(left);
 	WMMapSubwidgets(right);
 	WMMapSubwidgets(columns);
 	WMReleaseColor(color);
 	WMReleaseFont(font);
 
-	WMRealizeWidget(panel->box);
-	WMMapSubwidgets(panel->box);
+	WMRealizeWidget(panel->common.box);
+	WMMapSubwidgets(panel->common.box);
 
 	showData(panel);
 }
@@ -306,13 +300,13 @@ Panel *InitFocus(WMWidget *parent)
 
 	panel = wmalloc(sizeof(_Panel));
 
-	panel->sectionName = _("Window Focus Preferences");
-	panel->description = _("Keyboard focus switching policy and related options.");
+	panel->common.sectionName = _("Window Focus Preferences");
+	panel->common.description = _("Keyboard focus switching policy and related options.");
 	panel->parent = parent;
 
-	panel->callbacks.createWidgets = createPanel;
-	panel->callbacks.automaticLayout = True;
-	panel->callbacks.updateDomain = storeData;
+	panel->common.callbacks.createWidgets = createPanel;
+	panel->common.callbacks.automaticLayout = True;
+	panel->common.callbacks.updateDomain = storeData;
 
 	AddSection(panel, ICON_FILE);
 

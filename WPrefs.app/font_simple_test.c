@@ -5,6 +5,7 @@
 
 static WMPropList *domain;
 static int xErrors;
+static Panel *registeredPanel;
 
 char *GetStringForKey(const char *key)
 {
@@ -27,7 +28,7 @@ void SetStringForKey(const char *text, const char *key)
 
 void AddSection(Panel *panel, const char *icon)
 {
-	(void)panel;
+	registeredPanel = panel;
 	(void)icon;
 }
 
@@ -70,7 +71,7 @@ static void key(Display *display, WMView *view, KeySym symbol)
 
 static void clickList(_Panel *panel, int y)
 {
-	Display *display = WMScreenDisplay(WMWidgetScreen(panel->box));
+	Display *display = WMScreenDisplay(WMWidgetScreen(panel->common.box));
 	XEvent event;
 
 	memset(&event, 0, sizeof(event));
@@ -152,7 +153,7 @@ static void testFontFamilyCollection(void)
 static void testPreviewCache(_Panel *panel)
 {
 	FontRow *row = &panel->rows[0];
-	WMScreen *screen = WMWidgetScreen(panel->box);
+	WMScreen *screen = WMWidgetScreen(panel->common.box);
 	FcPattern *pattern = FcNameParse((FcChar8 *)"sans:pixelsize=10");
 	WMFont *first, *second;
 	int cached = 0;
@@ -247,14 +248,17 @@ int main(int argc, char **argv)
 		window = WMCreateWindow(screen, "fontTest");
 		WMRealizeWidget(window);
 		panel = (_Panel *)InitFontSimple(window);
-		createPanel((Panel *)panel);
-		size = WMGetBoxMinimumSize(panel->box);
+		assert(registeredPanel == (Panel *)panel);
+		assert((PanelRec *)registeredPanel == &panel->common);
+		assert(panel->common.callbacks.createWidgets);
+		panel->common.callbacks.createWidgets(registeredPanel);
+		size = WMGetBoxMinimumSize(panel->common.box);
 		assert(size.width > previous.width && size.height > previous.height);
 		previous = size;
 		WMResizeWidget(window, size.width + 4, size.height + 4);
 		WMMapWidget(window);
 		drain(display);
-		bounds(WMWidgetView(panel->box));
+		bounds(WMWidgetView(panel->common.box));
 		assert(WMGetListNumberOfRows(panel->familyList) == panel->fonts->familyn);
 		assert(strcmp(panel->rows[0].name, original) == 0);
 		assert(strcmp(panel->rows[1].name, missing) == 0);
@@ -368,9 +372,9 @@ int main(int argc, char **argv)
 			wfree(path);
 		}
 		WMResizeWidget(window, size.width + 204, size.height + 204);
-		bounds(WMWidgetView(panel->box));
+		bounds(WMWidgetView(panel->common.box));
 		WMResizeWidget(window, size.width + 4, size.height + 4);
-		bounds(WMWidgetView(panel->box));
+		bounds(WMWidgetView(panel->common.box));
 		drain(display);
 		prepareForClose((Panel *)panel);
 		WMDestroyWidget(window);

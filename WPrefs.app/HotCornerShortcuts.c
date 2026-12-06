@@ -23,10 +23,7 @@
 #include "PanelLayout.h"
 
 typedef struct _Panel {
-	WMBox *box;
-	char *sectionName;
-	char *description;
-	CallbackRec callbacks;
+	PanelRec common;
 	WMWidget *parent;
 
 	WMFrame *hcF;
@@ -208,8 +205,8 @@ static void createPanel(Panel *p)
 	char *path;
 	RImage *image = NULL;
 
-	panel->box = WPrefsCreatePanelBox(panel->parent);
-	columns = WMCreateBox(panel->box);
+	panel->common.box = WPrefsCreatePanelBox(panel->parent);
+	columns = WMCreateBox(panel->common.box);
 	WMSetBoxHorizontal(columns, True);
 	left = WMCreateBox(columns);
 	right = WMCreateBox(columns);
@@ -315,14 +312,14 @@ static void createPanel(Panel *p)
 	WPrefsPackGroup(right, &actions, True, 0);
 	WMPackBoxSubview(columns, left, WMGetBoxMinimumSize(left), True, 12);
 	WMPackBoxSubview(columns, right, WMGetBoxMinimumSize(right), True, 0);
-	WMPackBoxSubview(panel->box, columns, WMGetBoxMinimumSize(columns), True, 0);
+	WMPackBoxSubview(panel->common.box, columns, WMGetBoxMinimumSize(columns), True, 0);
 	WMMapSubwidgets(left);
 	WMMapSubwidgets(right);
 	WMMapSubwidgets(columns);
 	WMReleaseColor(color);
 	WMReleaseFont(font);
-	WMRealizeWidget(panel->box);
-	WMMapSubwidgets(panel->box);
+	WMRealizeWidget(panel->common.box);
+	WMMapSubwidgets(panel->common.box);
 	showData(panel);
 }
 
@@ -330,13 +327,13 @@ Panel *InitHotCornerShortcuts(WMWidget *parent)
 {
 	_Panel *panel = wmalloc(sizeof(_Panel));
 
-	panel->sectionName = _("Hot Corner Shortcut Preferences");
-	panel->description = _("Choose actions to perform when you move the\n"
+	panel->common.sectionName = _("Hot Corner Shortcut Preferences");
+	panel->common.description = _("Choose actions to perform when you move the\n"
 			       "mouse pointer to the screen corners.");
 	panel->parent = parent;
-	panel->callbacks.createWidgets = createPanel;
-	panel->callbacks.automaticLayout = True;
-	panel->callbacks.updateDomain = storeData;
+	panel->common.callbacks.createWidgets = createPanel;
+	panel->common.callbacks.automaticLayout = True;
+	panel->common.callbacks.updateDomain = storeData;
 	AddSection(panel, ICON_FILE);
 	return panel;
 }

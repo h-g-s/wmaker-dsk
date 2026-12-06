@@ -97,13 +97,13 @@ static void testPanel(WMScreen *screen)
 		window = WMCreateWindow(screen, "iconsTest");
 		WMRealizeWidget(window);
 		panel = (_Panel *)InitIcons(window);
-		assert(panel->callbacks.automaticLayout);
+		assert(panel->common.callbacks.automaticLayout);
 		createPanel((Panel *)panel);
-		size = WMGetBoxMinimumSize(panel->box);
+		size = WMGetBoxMinimumSize(panel->common.box);
 		assert(size.width > previous.width && size.height > previous.height);
 		previous = size;
 		WMResizeWidget(window, size.width + 4, size.height + 4);
-		checkBounds(WMWidgetView(panel->box));
+		checkBounds(WMWidgetView(panel->common.box));
 		assert(panel->position.position == 3);
 		assert(WMGetPopUpButtonSelectedItem(panel->sizeP) == 9);
 		assert(WMGetPopUpButtonSelectedItem(panel->animP) == 2);
@@ -150,7 +150,7 @@ static void testPanel(WMScreen *screen)
 			assert(WMWidgetWidth(panel->position.screen) > width);
 			assert(WMWidgetHeight(panel->position.screen) > height);
 		}
-		checkBounds(WMWidgetView(panel->box));
+		checkBounds(WMWidgetView(panel->common.box));
 		assert(panel->position.position == 7);
 		assert(WMWidgetWidth(panel->position.screen) >
 		       WMWidgetWidth(panel->position.marker) + 4);
