@@ -334,6 +334,52 @@ h1 span {
   font-size: 11px;
 }
 
+.tool-gallery {
+  padding-top: 20px;
+}
+
+.tool-gallery .section-heading {
+  margin-bottom: 30px;
+}
+
+.tool-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.tool-card {
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid #dce7df;
+  border-radius: 6px;
+  background: linear-gradient(150deg, #fff, #f3f6f1);
+  box-shadow: 0 5px 16px #2c53410b;
+}
+
+.tool-card img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-bottom: 1px solid #dce7df;
+}
+
+.tool-card figcaption {
+  padding: 18px 20px 10px;
+}
+
+.tool-card h3 {
+  margin-bottom: 8px;
+  font-family: var(--serif);
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.tool-card p {
+  color: var(--muted);
+  font-size: 13px;
+}
+
 .project-band {
   color: #edf4ed;
   background:
@@ -492,6 +538,10 @@ h1 span {
   }
 
   .feature-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .tool-grid {
     grid-template-columns: 1fr;
   }
 
