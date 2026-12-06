@@ -101,11 +101,11 @@ between the Details, Cancel, and Apply buttons.
 
 ## About the project
 
-I've used Window Maker daily for more than 20 years and made a few small
-contributions to it over the years. wmaker-dsk is a fork of the actively
-maintained [wmaker-crm project](https://github.com/crmafra/wmaker), with a
-focus on making the desktop more comfortable while preserving Window Maker's
-character.
+I'm the [maintainer](https://github.com/h-g-s), and I've used Window Maker
+daily for more than 20 years and made a few small contributions to it over the
+years. wmaker-dsk is a fork of the actively maintained
+[wmaker-crm project](https://github.com/crmafra/wmaker), with a focus on
+making the desktop more comfortable while preserving Window Maker's character.
 
 I'm using LLMs to accelerate improvements I've wanted for years. Contributions
 from humans and bots are very welcome; contributions should be tested and
