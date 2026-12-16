@@ -32,6 +32,7 @@
 #include "icon.h"
 #include "appicon.h"
 #include "actions.h"
+#include "client.h"
 #include "stacking.h"
 #include "workspace.h"
 #include "xinerama.h"
@@ -50,10 +51,13 @@
 #define MIN_IMAGE_HEIGHT	32
 #define FALLBACK_ICON_SIZE	64
 #define MAX_ENTRIES		32
+#define CLOSE_SIZE		16
+#define CLOSE_INSET		3
 
 typedef struct {
 	Window client_win;
 	int x, y, w, h;
+	Bool closable;
 } PreviewCell;
 
 static struct {
@@ -73,6 +77,7 @@ static struct {
 
 	WMHandlerID show_timer;
 	WMHandlerID hide_timer;
+	WMHandlerID refresh_timer;
 } popup = { .hover = -1 };
 
 
@@ -197,6 +202,12 @@ static int cellAt(int x, int y)
 	return -1;
 }
 
+static Bool closeAt(PreviewCell *c, int x, int y)
+{
+	return c->closable && x >= c->x + c->w - CLOSE_SIZE && x < c->x + c->w
+		&& y >= c->y && y < c->y + CLOSE_SIZE;
+}
+
 static void drawHover(int index, Bool on)
 {
 	PreviewCell *c;
@@ -272,8 +283,16 @@ static void handleMouseDown(WObjDescriptor *desc, XEvent *event)
 	(void) desc;
 
 	index = cellAt(event->xbutton.x, event->xbutton.y);
-	if (event->xbutton.button == Button1 && index >= 0)
+	if (event->xbutton.button == Button1 && index >= 0) {
 		client_win = popup.cells[index].client_win;
+		if (closeAt(&popup.cells[index], event->xbutton.x, event->xbutton.y)) {
+			wwin = wWindowFor(client_win);
+			if (wwin && wwin->client_win == client_win && wwin->protocols.DELETE_WINDOW
+			    && !WFLAGP(wwin, no_closable))
+				wClientSendProtocol(wwin, w_global.atom.wm.delete_window, event->xbutton.time);
+			return;
+		}
+	}
 
 	wWinPreviewHide();
 
@@ -402,15 +421,29 @@ static Pixmap renderCells(WWindow **list, RImage **images, const Bool *live,
 
 	for (i = 0; i < count; i++) {
 		PreviewCell *c = &popup.cells[i];
-		char *title = ShrinkString(font, titleForWindow(list[i]), c->w);
+		int title_width = c->w - (c->closable ? CLOSE_SIZE : 0);
+		char *title = ShrinkString(font, titleForWindow(list[i]), title_width);
 		int len = strlen(title);
 		int iw = img_w[i], ih = img_h[i];
 		int ix = c->x + (c->w - iw) / 2;
 		int iy = c->y + title_height + (c->h - title_height - ih) / 2;
 
 		WMDrawString(scr->wmscreen, pixmap, fg, font,
-			     c->x + (c->w - WMWidthOfString(font, title, len)) / 2, c->y + 2, title, len);
+			     c->x + (title_width - WMWidthOfString(font, title, len)) / 2,
+			     c->y + 2, title, len);
 		wfree(title);
+
+		if (c->closable) {
+			int bx = c->x + c->w - CLOSE_SIZE;
+			int by = c->y;
+
+			XSetForeground(dpy, scr->draw_gc, WMColorPixel(fg));
+			XDrawRectangle(dpy, pixmap, scr->draw_gc, bx, by, CLOSE_SIZE - 1, CLOSE_SIZE - 1);
+			XDrawLine(dpy, pixmap, scr->draw_gc, bx + CLOSE_INSET, by + CLOSE_INSET,
+				  bx + CLOSE_SIZE - 1 - CLOSE_INSET, by + CLOSE_SIZE - 1 - CLOSE_INSET);
+			XDrawLine(dpy, pixmap, scr->draw_gc, bx + CLOSE_SIZE - 1 - CLOSE_INSET, by + CLOSE_INSET,
+				  bx + CLOSE_INSET, by + CLOSE_SIZE - 1 - CLOSE_INSET);
+		}
 
 		if (live[i] && wSnapshotRenderScaled(list[i], pixmap, ix, iy, iw, ih)) {
 			/* drawn by the server */
@@ -511,11 +544,13 @@ static void showPopup(void)
 	popup.cells = wmalloc(sizeof(PreviewCell) * count);
 	popup.count = count;
 	popup.hover = -1;
-	for (i = 0; i < count; i++)
+	for (i = 0; i < count; i++) {
 		popup.cells[i].client_win = list[i]->client_win;
+		popup.cells[i].closable = list[i]->protocols.DELETE_WINDOW && !WFLAGP(list[i], no_closable);
+	}
 
 	rect = wGetRectForHead(scr, wGetHeadForPointerLocation(scr));
-	title_height = WMFontHeight(scr->info_text_font) + 4;
+	title_height = WMAX(WMFontHeight(scr->info_text_font) + 4, CLOSE_SIZE);
 	layoutCells(img_w, img_h, count, rect.size.width - 2 * ANCHOR_GAP, title_height);
 	pixmap = renderCells(list, images, live, img_w, img_h, count, title_height);
 
@@ -543,6 +578,14 @@ static void showTimeout(void *data)
 {
 	(void) data;
 
+	showPopup();
+}
+
+static void refreshTimeout(void *data)
+{
+	(void) data;
+
+	popup.refresh_timer = NULL;
 	showPopup();
 }
 
@@ -638,6 +681,10 @@ void wWinPreviewHide(void)
 {
 	cancelShow();
 	cancelHide();
+	if (popup.refresh_timer) {
+		WMDeleteTimerHandler(popup.refresh_timer);
+		popup.refresh_timer = NULL;
+	}
 
 	if (popup.mapped) {
 		XUnmapWindow(dpy, popup.win);
@@ -659,7 +706,8 @@ void wWinPreviewForgetWindow(WWindow *wwin)
 
 	for (i = 0; i < popup.count; i++) {
 		if (popup.cells[i].client_win == wwin->client_win) {
-			wWinPreviewHide();
+			if (!popup.refresh_timer)
+				popup.refresh_timer = WMAddTimerHandler(1, refreshTimeout, NULL);
 			return;
 		}
 	}
