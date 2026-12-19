@@ -32,6 +32,13 @@ it.
   distinctive look, and stability while making it more approachable for daily
   use.
 
+## Window overview
+
+Find and switch between windows or close them directly from their previews,
+with your configured Window Maker titlebars and font.
+
+![Window overview showing five open applications with themed titlebars and close buttons](docs/assets/window-overview.png)
+
 ## Tools in action
 
 ### Monitor layout
