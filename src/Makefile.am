@@ -228,6 +228,8 @@ winoverview_navigation_test_LDADD = $(wmaker_LDADD)
 check-local: defaults-callbacks-static defaults-callbacks-dynamic $(check_PROGRAMS) wmaker
 	./randr_hotplug_test || test $$? -eq 77
 	./winoverview_navigation_test
+	python3 "$(srcdir)/winoverview_close_test.py" ./wmaker || test $$? -eq 77
+	WM_TEST_NO_COMPOSITE=1 python3 "$(srcdir)/winoverview_close_test.py" ./wmaker || test $$? -eq 77
 	./autostart_name_test
 	./desktop_entry_test
 	./xdnd_quote_test
@@ -241,7 +243,7 @@ check-local: defaults-callbacks-static defaults-callbacks-dynamic $(check_PROGRA
 	python3 "$(srcdir)/icon_preview_test.py" ./wmaker || test $$? -eq 77
 	WM_TEST_NO_COMPOSITE=1 python3 "$(srcdir)/icon_preview_test.py" ./wmaker || test $$? -eq 77
 
-EXTRA_DIST += menu_icon_test.py icon_chooser_test.py desktop_dock_test.py command_shortcuts_test.py autostart_test.py icon_preview_test.py
+EXTRA_DIST += menu_icon_test.py icon_chooser_test.py desktop_dock_test.py command_shortcuts_test.py autostart_test.py icon_preview_test.py winoverview_close_test.py
 
 # Check that the callback functions used to load the configuration match
 # the type of the variable where the value will be stored

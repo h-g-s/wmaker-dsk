@@ -45,4 +45,7 @@ void wWindowOverviewInit(WScreen *scr);
 /* Must be called for property changes on the root window */
 void wWindowOverviewPropertyNotify(XPropertyEvent *event);
 
+/* Remove a destroyed window from an active overview */
+void wWindowOverviewForgetWindow(WWindow *wwin);
+
 #endif

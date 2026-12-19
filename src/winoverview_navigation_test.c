@@ -11,8 +11,10 @@ WShortKey wKeyBindings[WKBD_LAST];
 
 static KeySym test_keysym;
 static unsigned int lookup_state;
-static XEvent events[4];
+static XEvent events[8];
 static int event_count, event_index;
+static WWindow *test_window;
+static int close_requests;
 
 int XLookupString(XKeyEvent *event, char *buffer, int length, KeySym *symbol, XComposeStatus *status)
 {
@@ -27,7 +29,7 @@ int XSetForeground(Display *display, GC gc, unsigned long foreground) { return 1
 int XDrawRectangle(Display *display, Drawable drawable, GC gc, int x, int y,
 		   unsigned int width, unsigned int height) { return 1; }
 
-void WMMaskEvent(Display *display, long mask, XEvent *event)
+void WMNextEvent(Display *display, XEvent *event)
 {
 	assert(event_index < event_count);
 	*event = events[event_index++];
@@ -36,7 +38,15 @@ void WMMaskEvent(Display *display, long mask, XEvent *event)
 /* These window-management paths are not used by the navigation tests. */
 WApplication *wApplicationOf(Window window) { assert(0); return NULL; }
 WScreen *wScreenForRootWindow(Window window) { assert(0); return NULL; }
-WWindow *wWindowFor(Window window) { assert(0); return NULL; }
+WWindow *wWindowFor(Window window)
+{
+	return test_window && test_window->client_win == window ? test_window : NULL;
+}
+void wClientSendProtocol(WWindow *wwin, Atom protocol, Time time)
+{
+	assert(wwin == test_window && protocol == w_global.atom.wm.delete_window);
+	close_requests++;
+}
 int wGetHeadForPointerLocation(WScreen *scr) { assert(0); return 0; }
 int wGetHeadForWindow(WWindow *wwin) { assert(0); return 0; }
 WMRect wGetRectForHead(WScreen *scr, int head) { assert(0); return (WMRect){ { 0, 0 }, { 0, 0 } }; }
@@ -348,6 +358,53 @@ static void testMultiMonitorKeys(Bool cycling)
 	assert(ov.chosen == ov.entries[8].client_win);
 }
 
+static void testCloseAndRemoval(void)
+{
+	WWindow windows[6] = { { 0 } };
+	int i, x, y;
+
+	setupGrid();
+	ov.win = 123;
+	for (i = 0; i < ov.count; i++) {
+		windows[i].client_win = i + 1;
+		windows[i].protocols.DELETE_WINDOW = 1;
+		ov.entries[i].wwin = &windows[i];
+		ov.entries[i].closable = True;
+	}
+	x = ov.entries[1].x + ov.entries[1].w - 2;
+	y = ov.entries[1].y + 2;
+	assert(closeAt(&ov.entries[1], x, y));
+	assert(!closeAt(&ov.entries[0], x, y));
+	ov.entries[0].w = 1;
+	ov.entries[0].h = 1;
+	assert(entryAt(ov.entries[0].x + CLOSE_SIZE - 1, ov.entries[0].y + CLOSE_SIZE - 1) == 0);
+	test_window = &windows[1];
+	close_requests = 0;
+	memset(events, 0, sizeof(events));
+	events[0].xbutton = (XButtonEvent){ .type = ButtonPress, .window = ov.win,
+		.button = Button1, .x = x, .y = y };
+	events[1].xbutton = (XButtonEvent){ .type = ButtonRelease, .window = ov.win,
+		.button = Button1, .x = x, .y = y, .time = 1234 };
+	events[2].xkey = (XKeyEvent){ .type = KeyPress, .window = ov.win };
+	test_keysym = XK_Escape;
+	event_count = 3;
+	event_index = 0;
+	eventLoop();
+	assert(close_requests == 1 && ov.chosen == None);
+
+	ov.selected = 4;
+	ov.pressed = 3;
+	wWindowOverviewForgetWindow(&windows[1]);
+	assert(ov.count == 5 && ov.selected == 3 && ov.pressed == -1 && ov.dirty);
+	assert(ov.entries[1].client_win == 3);
+	layoutEntries();
+	assert(ov.heads[0].count == 5);
+	wWindowOverviewForgetWindow(&windows[4]);
+	assert(ov.count == 4 && ov.selected == 3 && ov.entries[3].client_win == 6);
+	test_window = NULL;
+	ov.win = None;
+}
+
 int main(void)
 {
 	testGridNavigation();
@@ -360,6 +417,7 @@ int main(void)
 	testCrowdedMonitor();
 	testMultiMonitorKeys(False);
 	testMultiMonitorKeys(True);
+	testCloseAndRemoval();
 	puts("Window overview navigation tests passed");
 	return 0;
 }

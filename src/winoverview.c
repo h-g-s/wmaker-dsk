@@ -32,6 +32,7 @@
 #include "window.h"
 #include "framewin.h"
 #include "actions.h"
+#include "client.h"
 #include "stacking.h"
 #include "switchpanel.h"
 #include "application.h"
@@ -57,15 +58,18 @@
 #define MAX_CACHED_HEADS	8
 #define PREPARE_DELAY	1500	/* ms to wait for the wallpaper to settle before caching it */
 #define HOVER_THRESHOLD	8	/* pointer motion that selects while cycling with the keyboard */
+#define CLOSE_SIZE	20
+#define CLOSE_INSET	5
 
 typedef struct {
-	WWindow *wwin;		/* only valid while the overview is being built */
+	WWindow *wwin;		/* removed from the overview before the window is destroyed */
 	Window client_win;
 	RImage *image;		/* snapshot or icon, NULL if none */
 	Bool is_icon;
 	Bool fresh;		/* image was just grabbed and can refresh the cache */
 	Bool live;		/* draw the current content, scaled by the server */
 	Bool away;		/* minimized, hidden or on another workspace */
+	Bool closable;
 	char *wm_class;
 	char *label;
 	int nat_w, nat_h;	/* size the thumbnail would have when not scaled */
@@ -93,6 +97,8 @@ static struct {
 	int count;
 	int selected;
 	int pressed;
+	Bool pressed_close;
+	Bool dirty;
 	Bool done;
 	Window chosen;
 
@@ -171,6 +177,7 @@ static void initEntry(OverviewEntry *e, WWindow *wwin)
 	e->wwin = wwin;
 	e->client_win = wwin->client_win;
 	e->away = !wwin->flags.mapped;
+	e->closable = wwin->protocols.DELETE_WINDOW && !WFLAGP(wwin, no_closable);
 	e->wm_class = wwin->wm_class ? wstrdup(wwin->wm_class) : NULL;
 	e->label = labelForWindow(wwin);
 	e->nat_w = WMAX(1, wwin->client.width);
@@ -578,6 +585,20 @@ static void renderEntry(WScreen *scr, Pixmap dest, OverviewEntry *e, unsigned lo
 	}
 }
 
+static int closeSize(OverviewEntry *e)
+{
+	return e->closable ? CLOSE_SIZE : 0;
+}
+
+static Bool closeAt(OverviewEntry *e, int x, int y)
+{
+	int size = closeSize(e);
+	int left = e->x + WMAX(0, e->w - size);
+
+	return size > 0 && x >= left && x < left + size
+		&& y >= e->y && y < e->y + size;
+}
+
 static Pixmap renderOverview(WScreen *scr)
 {
 	WMColor *white, *fill;
@@ -617,6 +638,21 @@ static Pixmap renderOverview(WScreen *scr)
 			     e->y - ov.title_height, title, len);
 		wfree(title);
 		XDrawRectangle(dpy, pixmap, scr->draw_gc, e->x - 1, e->y - 1, e->w + 1, e->h + 1);
+		if (closeSize(e) > 0) {
+			int size = closeSize(e);
+			int inset = CLOSE_INSET;
+			int x = e->x + WMAX(0, e->w - size);
+
+			XSetForeground(dpy, scr->draw_gc, scr->black_pixel);
+			XFillRectangle(dpy, pixmap, scr->draw_gc, x, e->y, size, size);
+			XSetForeground(dpy, scr->draw_gc, WMColorPixel(white));
+			XDrawRectangle(dpy, pixmap, scr->draw_gc, x, e->y, size - 1, size - 1);
+			XDrawLine(dpy, pixmap, scr->draw_gc, x + inset, e->y + inset,
+				  x + size - 1 - inset, e->y + size - 1 - inset);
+			XDrawLine(dpy, pixmap, scr->draw_gc, x + size - 1 - inset, e->y + inset,
+				  x + inset, e->y + size - 1 - inset);
+			XSetForeground(dpy, scr->draw_gc, scr->black_pixel);
+		}
 	}
 	WMReleaseColor(white);
 
@@ -626,6 +662,10 @@ static Pixmap renderOverview(WScreen *scr)
 static int entryAt(int x, int y)
 {
 	int i, m = FRAME_GAP + FRAME_WIDTH;
+
+	for (i = 0; i < ov.count; i++)
+		if (closeAt(&ov.entries[i], x, y))
+			return i;
 
 	for (i = 0; i < ov.count; i++) {
 		OverviewEntry *e = &ov.entries[i];
@@ -894,8 +934,39 @@ static void eventLoop(void)
 	ov.done = False;
 	ov.pressed = -1;
 	while (!ov.done) {
-		WMMaskEvent(dpy, KeyPressMask | KeyReleaseMask | ButtonPressMask | ButtonReleaseMask
-			    | PointerMotionMask | ExposureMask, &ev);
+		if (ov.dirty) {
+			Pixmap pixmap;
+
+			ov.dirty = False;
+			if (ov.count == 0) {
+				ov.done = True;
+				break;
+			}
+			layoutEntries();
+			pixmap = renderOverview(ov.scr);
+			if (pixmap == None) {
+				wwarning(_("could not redraw the window overview"));
+				ov.done = True;
+				break;
+			}
+			XSetWindowBackgroundPixmap(dpy, ov.win, pixmap);
+			XFreePixmap(dpy, pixmap);
+			XClearWindow(dpy, ov.win);
+			drawSelection(ov.selected, True);
+		}
+
+		WMNextEvent(dpy, &ev);
+		if (ov.dirty) {
+			XPutBackEvent(dpy, &ev);
+			continue;
+		}
+
+		/* A newly mapped window may need input, especially a close confirmation. */
+		if (ev.type == MapRequest) {
+			XPutBackEvent(dpy, &ev);
+			ov.done = True;
+			break;
+		}
 
 		if (ev.xany.window != ov.win && ev.type != KeyPress && ev.type != KeyRelease) {
 			WMHandleEvent(&ev);
@@ -935,17 +1006,41 @@ static void eventLoop(void)
 				selectEntry((ov.selected + ov.count - 1) % ov.count);
 			else if (ev.xbutton.button == Button5)
 				selectEntry((ov.selected + 1) % ov.count);
-			else
+			else {
 				ov.pressed = (ev.xbutton.button == Button1) ? entryAt(ev.xbutton.x, ev.xbutton.y) : -1;
+				ov.pressed_close = ov.pressed >= 0
+					&& closeAt(&ov.entries[ov.pressed], ev.xbutton.x, ev.xbutton.y);
+			}
 			break;
 
 		case ButtonRelease:
 			if (ev.xbutton.button == Button4 || ev.xbutton.button == Button5)
 				break;
 			/* activate on release so the client does not get a stray release */
+			if (ev.xbutton.button == Button1 && ov.pressed_close) {
+				if (ov.pressed >= 0 && ov.pressed == entryAt(ev.xbutton.x, ev.xbutton.y)) {
+					OverviewEntry *e = &ov.entries[ov.pressed];
+
+					if (closeAt(e, ev.xbutton.x, ev.xbutton.y)) {
+						WWindow *wwin = wWindowFor(e->client_win);
+
+						if (wwin == e->wwin && wwin->protocols.DELETE_WINDOW
+						    && !WFLAGP(wwin, no_closable))
+							wClientSendProtocol(wwin, w_global.atom.wm.delete_window,
+									    ev.xbutton.time);
+					}
+				}
+				ov.pressed = -1;
+				ov.pressed_close = False;
+				break;
+			}
 			if (ev.xbutton.button == Button1 && ov.pressed >= 0
-			    && ov.pressed == entryAt(ev.xbutton.x, ev.xbutton.y))
-				ov.chosen = ov.entries[ov.pressed].client_win;
+			    && ov.pressed == entryAt(ev.xbutton.x, ev.xbutton.y)) {
+				OverviewEntry *e = &ov.entries[ov.pressed];
+
+				if (!closeAt(e, ev.xbutton.x, ev.xbutton.y))
+					ov.chosen = e->client_win;
+			}
 			ov.done = True;
 			break;
 
@@ -957,16 +1052,44 @@ static void eventLoop(void)
 	}
 }
 
+static void releaseEntry(OverviewEntry *entry)
+{
+	if (entry->image)
+		RReleaseImage(entry->image);
+	wfree(entry->wm_class);
+	wfree(entry->label);
+}
+
+void wWindowOverviewForgetWindow(WWindow *wwin)
+{
+	int i;
+
+	if (!ov.win)
+		return;
+	for (i = 0; i < ov.count; i++) {
+		if (ov.entries[i].wwin != wwin)
+			continue;
+		releaseEntry(&ov.entries[i]);
+		memmove(&ov.entries[i], &ov.entries[i + 1],
+			(ov.count - i - 1) * sizeof(ov.entries[0]));
+		ov.count--;
+		if (ov.selected > i)
+			ov.selected--;
+		else if (ov.selected >= ov.count)
+			ov.selected = WMAX(0, ov.count - 1);
+		ov.pressed = -1;
+		ov.pressed_close = False;
+		ov.dirty = True;
+		return;
+	}
+}
+
 static void releaseEntries(void)
 {
 	int i;
 
 	for (i = 0; i < ov.count; i++) {
-		if (ov.entries[i].image)
-			RReleaseImage(ov.entries[i].image);
-		if (ov.entries[i].wm_class)
-			wfree(ov.entries[i].wm_class);
-		wfree(ov.entries[i].label);
+		releaseEntry(&ov.entries[i]);
 	}
 	ov.count = 0;
 }

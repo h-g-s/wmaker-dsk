@@ -77,6 +77,7 @@
 #include "switchmenu.h"
 #include "snapshot.h"
 #include "winpreview.h"
+#include "winoverview.h"
 
 #ifdef USE_MWM_HINTS
 # include "motif.h"
@@ -182,6 +183,8 @@ WWindow *wWindowCreate(void)
 void wWindowDestroy(WWindow *wwin)
 {
 	int i;
+
+	wWindowOverviewForgetWindow(wwin);
 
 	if (wwin->screen_ptr->cmap_window == wwin)
 		wwin->screen_ptr->cmap_window = NULL;
