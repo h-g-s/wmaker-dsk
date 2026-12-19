@@ -230,6 +230,8 @@ check-local: defaults-callbacks-static defaults-callbacks-dynamic $(check_PROGRA
 	./winoverview_navigation_test
 	python3 "$(srcdir)/winoverview_close_test.py" ./wmaker || test $$? -eq 77
 	WM_TEST_NO_COMPOSITE=1 python3 "$(srcdir)/winoverview_close_test.py" ./wmaker || test $$? -eq 77
+	WM_TEST_GRADIENT=1 WM_TEST_TITLE_STYLE=old python3 "$(srcdir)/winoverview_close_test.py" ./wmaker || test $$? -eq 77
+	WM_TEST_TITLE_STYLE=next python3 "$(srcdir)/winoverview_close_test.py" ./wmaker || test $$? -eq 77
 	./autostart_name_test
 	./desktop_entry_test
 	./xdnd_quote_test

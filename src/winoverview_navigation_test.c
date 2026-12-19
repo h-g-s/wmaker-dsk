@@ -58,6 +58,12 @@ void wRaiseFrame(WCoreWindow *frame) { assert(0); }
 void CommitStacking(WScreen *scr) { assert(0); }
 void wWinPreviewActivate(WWindow *wwin) { assert(0); }
 void wWinPreviewHide(void) { assert(0); }
+int wFrameWindowTitlebarHeight(WFrameWindow *fwin) { assert(0); return 0; }
+WMRect wFrameWindowPreviewCloseRect(int width, int height)
+{ return (WMRect){ { width - height, 0 }, { height, height } }; }
+Bool wFrameWindowPaintPreviewTitlebar(WFrameWindow *fwin, Drawable dest, int x, int y,
+				     int width, int height, const char *title, Bool close)
+{ assert(0); return False; }
 Bool wSnapshotUsesComposite(void) { assert(0); return False; }
 Bool wSnapshotCanGrab(WWindow *wwin, Window ignore) { assert(0); return False; }
 Bool wSnapshotRenderScaled(WWindow *wwin, Drawable dest, int x, int y, int w, int h)
@@ -85,6 +91,8 @@ static void setupGrid(void)
 	ov.head_count = 1;
 	ov.heads[0].rect = ov.rect;
 	ov.title_height = 22;
+	for (i = 0; i < MAX_ENTRIES; i++)
+		ov.entries[i].bar_h = 22;
 	for (i = 0; i < ov.count; i++) {
 		ov.entries[i].nat_w = 640;
 		/* Different rounding puts centers in the same row one pixel apart. */
@@ -314,7 +322,7 @@ static void testEmptyAndOffsetMonitors(void)
 
 static void testCrowdedMonitor(void)
 {
-	int i;
+	int i, j;
 
 	setupMultiGrid();
 	ov.heads[1].rect.size.height = 600;
@@ -333,6 +341,31 @@ static void testCrowdedMonitor(void)
 		assert(e->x >= rect.pos.x && e->y - ov.title_height >= rect.pos.y);
 		assert(e->x + e->w <= rect.pos.x + rect.size.width);
 		assert(e->y + e->h <= rect.pos.y + rect.size.height);
+	}
+
+	setupGrid();
+	ov.heads[0].rect.size = (WMSize){ 800, 600 };
+	ov.count = MAX_ENTRIES;
+	for (i = 0; i < ov.count; i++) {
+		ov.entries[i].nat_w = 640;
+		ov.entries[i].nat_h = 480;
+		ov.entries[i].bar_h = 50;
+	}
+	layoutEntries();
+	for (i = 0; i < ov.count; i++) {
+		OverviewEntry *e = &ov.entries[i];
+
+		assert(e->bar_x >= 0 && e->y - e->bar_h >= 0);
+		assert(e->bar_x + e->bar_w <= 800 && e->y + e->h <= 600);
+		assert(e->bar_w > e->bar_h);
+		for (j = 0; j < i; j++) {
+			OverviewEntry *other = &ov.entries[j];
+
+			assert(e->bar_x >= other->bar_x + other->bar_w
+			       || other->bar_x >= e->bar_x + e->bar_w
+			       || e->y - e->bar_h >= other->y + other->h
+			       || other->y - other->bar_h >= e->y + e->h);
+		}
 	}
 }
 
@@ -371,13 +404,17 @@ static void testCloseAndRemoval(void)
 		ov.entries[i].wwin = &windows[i];
 		ov.entries[i].closable = True;
 	}
-	x = ov.entries[1].x + ov.entries[1].w - 2;
-	y = ov.entries[1].y + 2;
+	ov.entries[0].nat_w = 1;
+	layoutEntries();
+	assert(ov.entries[0].bar_w > ov.entries[0].w);
+	assert(entryAt(ov.entries[0].bar_x + 1, ov.entries[0].y - 1) == 0);
+	x = ov.entries[1].close_rect.pos.x + 2;
+	y = ov.entries[1].close_rect.pos.y + 2;
 	assert(closeAt(&ov.entries[1], x, y));
 	assert(!closeAt(&ov.entries[0], x, y));
-	ov.entries[0].w = 1;
-	ov.entries[0].h = 1;
-	assert(entryAt(ov.entries[0].x + CLOSE_SIZE - 1, ov.entries[0].y + CLOSE_SIZE - 1) == 0);
+	ov.entries[1].closable = False;
+	assert(!closeAt(&ov.entries[1], x, y));
+	ov.entries[1].closable = True;
 	test_window = &windows[1];
 	close_requests = 0;
 	memset(events, 0, sizeof(events));

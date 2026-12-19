@@ -49,7 +49,6 @@
 #define MAX_ENTRIES	64
 #define OUTER_MARGIN	48	/* distance between the head edge and the grid */
 #define CELL_GAP	32	/* distance between cells */
-#define TITLE_GAP	6	/* distance between a title and its thumbnail */
 #define FRAME_WIDTH	3	/* width of the selection frame */
 #define FRAME_GAP	3	/* distance between the selection frame and the thumbnail */
 #define ICON_SIZE	64	/* size of the icon drawn when there is no snapshot */
@@ -57,8 +56,6 @@
 #define MAX_CACHED_HEADS	8
 #define PREPARE_DELAY	1500	/* ms to wait for the wallpaper to settle before caching it */
 #define HOVER_THRESHOLD	8	/* pointer motion that selects while cycling with the keyboard */
-#define CLOSE_SIZE	20
-#define CLOSE_INSET	5
 
 typedef struct {
 	WWindow *wwin;		/* removed from the overview before the window is destroyed */
@@ -73,6 +70,8 @@ typedef struct {
 	char *label;
 	int nat_w, nat_h;	/* size the thumbnail would have when not scaled */
 	int x, y, w, h;		/* thumbnail rectangle */
+	int bar_x, bar_w, bar_h;
+	WMRect close_rect;
 	int head, slot;		/* monitor and position in that monitor's grid */
 } OverviewEntry;
 
@@ -89,7 +88,6 @@ static struct {
 	WMRect rect;
 	OverviewHead *heads;
 	int head_count;
-	WMFont *font;
 	int title_height;
 
 	OverviewEntry entries[MAX_ENTRIES];
@@ -181,6 +179,7 @@ static void initEntry(OverviewEntry *e, WWindow *wwin)
 	e->label = labelForWindow(wwin);
 	e->nat_w = WMAX(1, wwin->client.width);
 	e->nat_h = WMAX(1, wwin->client.height);
+	e->bar_h = WMAX(1, wFrameWindowTitlebarHeight(wwin->frame));
 	e->head = wGetHeadForWindow(wwin);
 }
 
@@ -278,59 +277,75 @@ static void fitSize(int nat_w, int nat_h, int max_w, int max_h, int *w, int *h)
 /* Pick the number of columns giving the largest thumbnails, then place them */
 static void layoutHead(OverviewHead *head)
 {
-	int area_w = head->rect.size.width - 2 * OUTER_MARGIN;
-	int area_h = head->rect.size.height - 2 * OUTER_MARGIN;
-	int best_cols = 1, cols, rows, cell_w, cell_h, row, i;
+	int margin = OUTER_MARGIN, gap = CELL_GAP;
+	int area_w, area_h, min_cell = 16;
+	int best_cols = 1, cols, rows, cell_w, cell_h, row, i, pass;
 	double best_score = -1.0;
 
 	if (head->count == 0)
 		return;
 
-	for (cols = 1; cols <= head->count; cols++) {
-		double score = 0.0;
+	for (pass = 0; pass < 2; pass++) {
+		if (pass) {
+			margin = FRAME_GAP + FRAME_WIDTH;
+			gap = 2 * margin;
+			min_cell = 1;
+		}
+		area_w = head->rect.size.width - 2 * margin;
+		area_h = head->rect.size.height - 2 * margin;
+		for (cols = 1; cols <= head->count; cols++) {
+			double score = 0.0;
 
-		rows = (head->count + cols - 1) / cols;
-		cell_w = (area_w - (cols - 1) * CELL_GAP) / cols;
-		cell_h = (area_h - (rows - 1) * CELL_GAP) / rows - ov.title_height;
-		if (cell_w < 16)
+			rows = (head->count + cols - 1) / cols;
+			cell_w = (area_w - (cols - 1) * gap) / cols;
+			cell_h = (area_h - (rows - 1) * gap) / rows - ov.title_height;
+			if (cell_w < WMAX(min_cell, ov.title_height + 1))
+				break;
+			if (cell_h < min_cell)
+				continue;
+
+			for (i = 0; i < head->count; i++) {
+				OverviewEntry *e = &ov.entries[head->entries[i]];
+				int w, h;
+
+				fitSize(e->nat_w, e->nat_h, cell_w, cell_h, &w, &h);
+				score += (double) w * h;
+			}
+			if (score > best_score) {
+				best_score = score;
+				best_cols = cols;
+			}
+		}
+		if (best_score >= 0)
 			break;
-		if (cell_h < 16)
-			continue;
-
-		for (i = 0; i < head->count; i++) {
-			OverviewEntry *e = &ov.entries[head->entries[i]];
-			int w, h;
-
-			fitSize(e->nat_w, e->nat_h, cell_w, cell_h, &w, &h);
-			score += (double) w * h;
-		}
-		if (score > best_score) {
-			best_score = score;
-			best_cols = cols;
-		}
 	}
 
 	cols = best_cols;
 	head->columns = cols;
 	rows = (head->count + cols - 1) / cols;
-	cell_w = WMAX(16, (area_w - (cols - 1) * CELL_GAP) / cols);
-	cell_h = WMAX(16, (area_h - (rows - 1) * CELL_GAP) / rows - ov.title_height);
+	cell_w = WMAX(ov.title_height + 1, (area_w - (cols - 1) * gap) / cols);
+	cell_h = WMAX(min_cell, (area_h - (rows - 1) * gap) / rows - ov.title_height);
 
 	for (row = 0, i = 0; row < rows; row++) {
 		int in_row = WMIN(cols, head->count - i);
-		int row_x = (area_w - (in_row * cell_w + (in_row - 1) * CELL_GAP)) / 2;
-		int grid_y = (area_h - (rows * (cell_h + ov.title_height) + (rows - 1) * CELL_GAP)) / 2;
-		int cell_y = head->rect.pos.y + OUTER_MARGIN + grid_y
-			+ row * (cell_h + ov.title_height + CELL_GAP) + ov.title_height;
+		int row_x = (area_w - (in_row * cell_w + (in_row - 1) * gap)) / 2;
+		int grid_y = (area_h - (rows * (cell_h + ov.title_height) + (rows - 1) * gap)) / 2;
+		int cell_y = head->rect.pos.y + margin + grid_y
+			+ row * (cell_h + ov.title_height + gap) + ov.title_height;
 		int col;
 
 		for (col = 0; col < in_row; col++, i++) {
 			OverviewEntry *e = &ov.entries[head->entries[i]];
-			int cell_x = head->rect.pos.x + OUTER_MARGIN + row_x + col * (cell_w + CELL_GAP);
+			int cell_x = head->rect.pos.x + margin + row_x + col * (cell_w + gap);
 
 			fitSize(e->nat_w, e->nat_h, cell_w, cell_h, &e->w, &e->h);
 			e->x = cell_x + (cell_w - e->w) / 2;
 			e->y = cell_y + (cell_h - e->h) / 2;
+			e->bar_w = WMAX(e->w, WMIN(cell_w, 2 * e->bar_h + 24));
+			e->bar_x = cell_x + (cell_w - e->bar_w) / 2;
+			e->close_rect = wFrameWindowPreviewCloseRect(e->bar_w, e->bar_h);
+			e->close_rect.pos.x += e->bar_x;
+			e->close_rect.pos.y += e->y - e->bar_h;
 		}
 	}
 }
@@ -339,6 +354,9 @@ static void layoutEntries(void)
 {
 	int i;
 
+	ov.title_height = 0;
+	for (i = 0; i < ov.count; i++)
+		ov.title_height = WMAX(ov.title_height, ov.entries[i].bar_h);
 	for (i = 0; i < ov.head_count; i++) {
 		ov.heads[i].count = 0;
 		ov.heads[i].columns = 0;
@@ -584,23 +602,17 @@ static void renderEntry(WScreen *scr, Pixmap dest, OverviewEntry *e, unsigned lo
 	}
 }
 
-static int closeSize(OverviewEntry *e)
-{
-	return e->closable ? CLOSE_SIZE : 0;
-}
-
 static Bool closeAt(OverviewEntry *e, int x, int y)
 {
-	int size = closeSize(e);
-	int left = e->x + WMAX(0, e->w - size);
+	WMRect r = e->close_rect;
 
-	return size > 0 && x >= left && x < left + size
-		&& y >= e->y && y < e->y + size;
+	return e->closable && x >= r.pos.x && x < r.pos.x + (int)r.size.width
+		&& y >= r.pos.y && y < r.pos.y + (int)r.size.height;
 }
 
 static Pixmap renderOverview(WScreen *scr)
 {
-	WMColor *white, *fill;
+	WMColor *fill;
 	Pixmap bg, pixmap;
 	int i;
 
@@ -624,36 +636,18 @@ static Pixmap renderOverview(WScreen *scr)
 		renderEntry(scr, pixmap, &ov.entries[i], WMColorPixel(fill));
 	WMReleaseColor(fill);
 
-	white = WMWhiteColor(scr->wmscreen);
 	XSetForeground(dpy, scr->draw_gc, scr->black_pixel);
 	for (i = 0; i < ov.count; i++) {
 		OverviewEntry *e = &ov.entries[i];
-		int max_w = WMAX(e->w, 160);
-		char *title = ShrinkString(ov.font, e->label, max_w);
-		int len = strlen(title);
-		int tw = WMWidthOfString(ov.font, title, len);
 
-		WMDrawString(scr->wmscreen, pixmap, white, ov.font, e->x + (e->w - tw) / 2,
-			     e->y - ov.title_height, title, len);
-		wfree(title);
 		XDrawRectangle(dpy, pixmap, scr->draw_gc, e->x - 1, e->y - 1, e->w + 1, e->h + 1);
-		if (closeSize(e) > 0) {
-			int size = closeSize(e);
-			int inset = CLOSE_INSET;
-			int x = e->x + WMAX(0, e->w - size);
-
-			XSetForeground(dpy, scr->draw_gc, scr->black_pixel);
-			XFillRectangle(dpy, pixmap, scr->draw_gc, x, e->y, size, size);
-			XSetForeground(dpy, scr->draw_gc, WMColorPixel(white));
-			XDrawRectangle(dpy, pixmap, scr->draw_gc, x, e->y, size - 1, size - 1);
-			XDrawLine(dpy, pixmap, scr->draw_gc, x + inset, e->y + inset,
-				  x + size - 1 - inset, e->y + size - 1 - inset);
-			XDrawLine(dpy, pixmap, scr->draw_gc, x + size - 1 - inset, e->y + inset,
-				  x + inset, e->y + size - 1 - inset);
-			XSetForeground(dpy, scr->draw_gc, scr->black_pixel);
+		if (!wFrameWindowPaintPreviewTitlebar(e->wwin->frame, pixmap, e->bar_x, e->y - e->bar_h,
+						     e->bar_w, e->bar_h, e->label, e->closable)) {
+			wwarning(_("could not render the window overview titlebar"));
+			XFreePixmap(dpy, pixmap);
+			return None;
 		}
 	}
-	WMReleaseColor(white);
 
 	return pixmap;
 }
@@ -669,8 +663,10 @@ static int entryAt(int x, int y)
 	for (i = 0; i < ov.count; i++) {
 		OverviewEntry *e = &ov.entries[i];
 
-		if (x >= e->x - m && x < e->x + e->w + m
-		    && y >= e->y - ov.title_height && y < e->y + e->h + m)
+		if ((x >= e->bar_x - m && x < e->bar_x + e->bar_w + m
+		     && y >= e->y - e->bar_h - m && y < e->y)
+		    || (x >= e->x - m && x < e->x + e->w + m
+			&& y >= e->y && y < e->y + e->h + m))
 			return i;
 	}
 	return -1;
@@ -687,19 +683,25 @@ static void drawSelection(int index, Bool on)
 	e = &ov.entries[index];
 
 	if (!on) {
-		XClearArea(dpy, ov.win, e->x - m, e->y - m, e->w + 2 * m, m, False);
-		XClearArea(dpy, ov.win, e->x - m, e->y + e->h, e->w + 2 * m, m, False);
-		XClearArea(dpy, ov.win, e->x - m, e->y, m, e->h, False);
-		XClearArea(dpy, ov.win, e->x + e->w, e->y, m, e->h, False);
+		int x = WMIN(e->x, e->bar_x) - m, y = e->y - e->bar_h - m;
+		int w = WMAX(e->x + e->w, e->bar_x + e->bar_w) - x + m;
+		int h = e->h + e->bar_h + 2 * m;
+
+		XClearArea(dpy, ov.win, x, y, w, m, False);
+		XClearArea(dpy, ov.win, x, y + h - m, w, m, False);
+		XClearArea(dpy, ov.win, x, y + m, m, h - 2 * m, False);
+		XClearArea(dpy, ov.win, x + w - m, y + m, m, h - 2 * m, False);
 		return;
 	}
 
 	XSetForeground(dpy, ov.scr->draw_gc, ov.scr->white_pixel);
 	for (i = 0; i < FRAME_WIDTH; i++) {
 		int d = FRAME_GAP + i + 1;
+		int x = WMIN(e->x, e->bar_x);
+		int w = WMAX(e->x + e->w, e->bar_x + e->bar_w) - x;
 
-		XDrawRectangle(dpy, ov.win, ov.scr->draw_gc, e->x - d, e->y - d,
-			       e->w + 2 * d - 1, e->h + 2 * d - 1);
+		XDrawRectangle(dpy, ov.win, ov.scr->draw_gc, x - d, e->y - e->bar_h - d,
+			       w + 2 * d - 1, e->h + e->bar_h + 2 * d - 1);
 	}
 }
 
@@ -1100,10 +1102,6 @@ static Bool beginOverview(WScreen *scr)
 	memset(&ov, 0, sizeof(ov));
 	ov.scr = scr;
 	ov.rect = (WMRect){ { 0, 0 }, { scr->scr_width, scr->scr_height } };
-	ov.font = WMBoldSystemFontOfSize(scr->wmscreen, WMAX(1, WMFontHeight(scr->title_font) * 6 / 5));
-	if (!ov.font)
-		return False;
-	ov.title_height = WMFontHeight(ov.font) + TITLE_GAP;
 	ov.head_count = wXineramaHeads(scr);
 	ov.heads = wmalloc(sizeof(*ov.heads) * ov.head_count);
 	for (i = 0; i < ov.head_count; i++)
@@ -1114,8 +1112,6 @@ static Bool beginOverview(WScreen *scr)
 static void endOverview(void)
 {
 	releaseEntries();
-	WMReleaseFont(ov.font);
-	ov.font = NULL;
 	if (ov.modmap)
 		XFreeModifiermap(ov.modmap);
 	ov.modmap = NULL;

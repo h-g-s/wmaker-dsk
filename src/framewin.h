@@ -174,6 +174,11 @@ void wFrameWindowChangeState(WFrameWindow *fwin, int state);
 
 void wFrameWindowPaint(WFrameWindow *fwin);
 
+int wFrameWindowTitlebarHeight(WFrameWindow *fwin);
+WMRect wFrameWindowPreviewCloseRect(int width, int height);
+Bool wFrameWindowPaintPreviewTitlebar(WFrameWindow *fwin, Drawable dest, int x, int y,
+				     int width, int height, const char *title, Bool close);
+
 void wFrameWindowConfigure(WFrameWindow *fwin, int x, int y, int width, int height);
 
 void wFrameWindowResize(WFrameWindow *fwin, int width, int height);

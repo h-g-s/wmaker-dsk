@@ -53,11 +53,18 @@ static void resizebarMouseDown(WObjDescriptor * desc, XEvent * event);
 static void checkTitleSize(WFrameWindow * fwin);
 
 static void paintButton(WCoreWindow * button, WTexture * texture,
-			unsigned long color, WPixmap * image, int pushed, int from_xpm);
+			unsigned long color, WPixmap * image, int pushed, int from_xpm, Bool clear);
 
 static void updateTitlebar(WFrameWindow * fwin);
 
 static void allocFrameBorderPixel(WFrameWindow *fwin, const char *color_name, unsigned long **pixel);
+
+int wFrameWindowTitlebarHeight(WFrameWindow *fwin)
+{
+	int height = WMFontHeight(*fwin->font) + (*fwin->title_clearance + TITLEBAR_EXTEND_SPACE) * 2;
+
+	return WMAX(*fwin->title_min_height, WMIN(height, *fwin->title_max_height));
+}
 
 static void allocFrameBorderPixel(WFrameWindow *fwin, const char *color_name, unsigned long **pixel) {
 	XColor xcol;
@@ -136,13 +143,7 @@ void wFrameWindowUpdateBorders(WFrameWindow * fwin, int flags)
 		height = fwin->core->height - fwin->top_width - fwin->bottom_width;
 
 	if (flags & WFF_TITLEBAR) {
-		theight = WMFontHeight(*fwin->font) + (*fwin->title_clearance + TITLEBAR_EXTEND_SPACE) * 2;
-
-		if (theight > *fwin->title_max_height)
-			theight = *fwin->title_max_height;
-
-		if (theight < *fwin->title_min_height)
-			theight = *fwin->title_min_height;
+		theight = wFrameWindowTitlebarHeight(fwin);
 	} else {
 		theight = 0;
 		fwin->flags.titlebar = 0;
@@ -497,13 +498,7 @@ static void updateTitlebar(WFrameWindow * fwin)
 	int x, w;
 	int theight;
 
-	theight = WMFontHeight(*fwin->font) + (*fwin->title_clearance + TITLEBAR_EXTEND_SPACE) * 2;
-
-	if (theight > *fwin->title_max_height)
-		theight = *fwin->title_max_height;
-
-	if (theight < *fwin->title_min_height)
-		theight = *fwin->title_min_height;
+	theight = wFrameWindowTitlebarHeight(fwin);
 
 	x = 0;
 	w = fwin->core->width + 1;
@@ -1429,7 +1424,8 @@ static void checkTitleSize(WFrameWindow * fwin)
 		fwin->flags.incomplete_title = 0;
 }
 
-static void paintButton(WCoreWindow * button, WTexture * texture, unsigned long color, WPixmap * image, int pushed, int from_xpm)
+static void paintButton(WCoreWindow * button, WTexture * texture, unsigned long color, WPixmap * image,
+			int pushed, int from_xpm, Bool clear)
 {
 	WScreen *scr = button->screen_ptr;
 	GC copy_gc = scr->copy_gc;
@@ -1469,7 +1465,8 @@ static void paintButton(WCoreWindow * button, WTexture * texture, unsigned long 
 			XDrawRectangle(dpy, button->window, copy_gc, 0, 0, button->width-3, button->height-3);
 		}
 	} else {
-		XClearWindow(dpy, button->window);
+		if (clear)
+			XClearWindow(dpy, button->window);
 
 		if (image) {
 			if (image->width >= image->height * 2)
@@ -1535,6 +1532,131 @@ static void paintButton(WCoreWindow * button, WTexture * texture, unsigned long 
 	}
 }
 
+WMRect wFrameWindowPreviewCloseRect(int width, int height)
+{
+	int size = height;
+	int x, y = 0;
+
+	if (wPreferences.new_style != TS_NEW) {
+		size -= wPreferences.new_style == TS_OLD ? 7 : 8;
+		size = WMAX(1, size);
+		y = (height - size) / 2;
+		x = width - size - 3;
+	} else {
+		x = width - size;
+	}
+	return (WMRect){ { WMAX(0, x), y }, { WMIN(size, width), size } };
+}
+
+Bool wFrameWindowPaintPreviewTitlebar(WFrameWindow *fwin, Drawable dest, int x, int y,
+				     int width, int height, const char *title, Bool close)
+{
+	WScreen *scr = fwin->screen_ptr;
+	int state = fwin->flags.state;
+	WTexture *texture = fwin->title_texture[state];
+	WMColor *color = fwin->title_color[state];
+	WMFont *font = *fwin->font;
+	WMRect button = wFrameWindowPreviewCloseRect(width, height);
+	Pixmap buffer, title_pixmap = None, left_pixmap = None, right_pixmap = None;
+	Pixmap button_pixmap = None;
+#ifdef XKB_BUTTON_HINT
+	Pixmap language_pixmap = None;
+#endif
+	int title_width = width;
+	int left = 6, right = 6, text_width, text_x;
+	char *text;
+	Bool ok = True;
+
+	if (!texture || !color || !font || width < 1 || height < 1)
+		return False;
+
+	if (close && wPreferences.new_style == TS_NEW)
+		title_width -= button.size.width;
+	if (title_width < 1)
+		return False;
+
+	buffer = XCreatePixmap(dpy, scr->root_win, width, height, scr->w_depth);
+	XSetClipMask(dpy, scr->copy_gc, None);
+	if (texture->any.type == WTEX_SOLID) {
+		XSetForeground(dpy, scr->copy_gc, texture->solid.normal.pixel);
+		XFillRectangle(dpy, buffer, scr->copy_gc, 0, 0, width, height);
+		wDrawBevel(buffer, title_width, height, &texture->solid, WREL_RAISED);
+	} else {
+#ifdef XKB_BUTTON_HINT
+		renderTexture(scr, texture, width, height, button.size.width, height, 0, 0,
+			      close && wPreferences.new_style == TS_NEW,
+			      &title_pixmap, &left_pixmap, &language_pixmap, &right_pixmap);
+#else
+		renderTexture(scr, texture, width, height, button.size.width, height, 0,
+			      close && wPreferences.new_style == TS_NEW, &title_pixmap, &left_pixmap, &right_pixmap);
+#endif
+		if (!title_pixmap || (close && wPreferences.new_style == TS_NEW && !right_pixmap)) {
+			ok = False;
+			goto done;
+		}
+		XCopyArea(dpy, title_pixmap, buffer, scr->copy_gc, 0, 0, title_width, height, 0, 0);
+	}
+
+	if (close) {
+		WCoreWindow core = { 0 };
+		WPixmap *image = fwin->rbutton_image ? fwin->rbutton_image : scr->b_pixmaps[WBUT_CLOSE];
+
+		button_pixmap = XCreatePixmap(dpy, scr->root_win, button.size.width, button.size.height, scr->w_depth);
+		if (wPreferences.new_style == TS_NEW && right_pixmap)
+			XCopyArea(dpy, right_pixmap, button_pixmap, scr->copy_gc, 0, 0,
+				  button.size.width, button.size.height, 0, 0);
+		else {
+			unsigned long pixel = wPreferences.new_style == TS_NEW ? texture->any.color.pixel
+				: (wPreferences.new_style == TS_OLD ? scr->widget_texture->normal.pixel
+				   : scr->widget_texture->dark.pixel);
+
+			XSetForeground(dpy, scr->copy_gc, pixel);
+			XFillRectangle(dpy, button_pixmap, scr->copy_gc, 0, 0, button.size.width, button.size.height);
+		}
+		core.screen_ptr = scr;
+		core.window = button_pixmap;
+		core.width = button.size.width;
+		core.height = button.size.height;
+		paintButton(&core, texture, WMColorPixel(color), image, False, True, False);
+		XSetClipMask(dpy, scr->copy_gc, None);
+		XCopyArea(dpy, button_pixmap, buffer, scr->copy_gc, 0, 0,
+			  button.size.width, button.size.height, button.pos.x, button.pos.y);
+		if (wPreferences.new_style != TS_NEW)
+			right += button.size.width + 3;
+	}
+
+	if (title_width > left + right) {
+		text = ShrinkString(font, title, title_width - left - right);
+		text_width = WMWidthOfString(font, text, strlen(text));
+		if (fwin->flags.justification == WTJ_LEFT)
+			text_x = left;
+		else if (fwin->flags.justification == WTJ_RIGHT)
+			text_x = title_width - right - text_width;
+		else
+			text_x = left + (title_width - left - right - text_width) / 2;
+		WMDrawString(scr->wmscreen, buffer, color, font, text_x,
+			     (height - (int)WMFontHeight(font)) / 2, text, strlen(text));
+		wfree(text);
+	}
+	XCopyArea(dpy, buffer, dest, scr->copy_gc, 0, 0, width, height, x, y);
+
+done:
+	if (button_pixmap)
+		XFreePixmap(dpy, button_pixmap);
+	if (title_pixmap)
+		XFreePixmap(dpy, title_pixmap);
+	if (left_pixmap)
+		XFreePixmap(dpy, left_pixmap);
+	if (right_pixmap)
+		XFreePixmap(dpy, right_pixmap);
+#ifdef XKB_BUTTON_HINT
+	if (language_pixmap)
+		XFreePixmap(dpy, language_pixmap);
+#endif
+	XFreePixmap(dpy, buffer);
+	return ok;
+}
+
 static void handleButtonExpose(WObjDescriptor * desc, XEvent * event)
 {
 	WFrameWindow *fwin = (WFrameWindow *) desc->parent;
@@ -1552,16 +1674,16 @@ static void handleButtonExpose(WObjDescriptor * desc, XEvent * event)
 			paintButton(button, fwin->title_texture[fwin->flags.state],
 				    WMColorPixel(fwin->title_color[fwin->flags.state]),
 				    fwin->languagebutton_image[lb_index],
-				    False, False);
+				    False, False, True);
 		}
 	} else
 #endif
 	if (button == fwin->left_button)
 		paintButton(button, fwin->title_texture[fwin->flags.state],
-			    WMColorPixel(fwin->title_color[fwin->flags.state]), fwin->lbutton_image, False, True);
+			    WMColorPixel(fwin->title_color[fwin->flags.state]), fwin->lbutton_image, False, True, True);
 	else
 		paintButton(button, fwin->title_texture[fwin->flags.state],
-			    WMColorPixel(fwin->title_color[fwin->flags.state]), fwin->rbutton_image, False, True);
+			    WMColorPixel(fwin->title_color[fwin->flags.state]), fwin->rbutton_image, False, True, True);
 }
 
 static void titlebarMouseDown(WObjDescriptor * desc, XEvent * event)
@@ -1625,7 +1747,7 @@ static void buttonMouseDown(WObjDescriptor * desc, XEvent * event)
 
 	pixel = WMColorPixel(fwin->title_color[fwin->flags.state]);
 	texture = fwin->title_texture[fwin->flags.state];
-	paintButton(button, texture, pixel, image, True, from_xpm);
+	paintButton(button, texture, pixel, image, True, from_xpm, True);
 
 	while (!done) {
 		WMMaskEvent(dpy, LeaveWindowMask | EnterWindowMask | ButtonReleaseMask
@@ -1633,12 +1755,12 @@ static void buttonMouseDown(WObjDescriptor * desc, XEvent * event)
 		switch (ev.type) {
 		case LeaveNotify:
 			execute = 0;
-			paintButton(button, texture, pixel, image, False, from_xpm);
+			paintButton(button, texture, pixel, image, False, from_xpm, True);
 			break;
 
 		case EnterNotify:
 			execute = 1;
-			paintButton(button, texture, pixel, image, True, from_xpm);
+			paintButton(button, texture, pixel, image, True, from_xpm, True);
 			break;
 
 		case ButtonPress:
@@ -1653,7 +1775,7 @@ static void buttonMouseDown(WObjDescriptor * desc, XEvent * event)
 			WMHandleEvent(&ev);
 		}
 	}
-	paintButton(button, texture, pixel, image, False, from_xpm);
+	paintButton(button, texture, pixel, image, False, from_xpm, True);
 
 	if (execute) {
 		if (button == fwin->left_button) {

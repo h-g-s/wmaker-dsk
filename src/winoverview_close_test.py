@@ -82,9 +82,13 @@ def main():
         defaults = root / "Defaults" / "WindowMaker"
 
         def set_title_font(size):
+            texture = ('(vgradient, "rgb:20/60/60", "rgb:20/a0/a0")'
+                       if os.environ.get("WM_TEST_GRADIENT") else '(solid, "rgb:20/80/80")')
+            style = os.environ.get("WM_TEST_TITLE_STYLE", "new")
             defaults.write_text(
                 f'{{ NoAnimations = YES; WindowOverviewKey = "Control+F8"; '
-                f'CompositeWindowPreviews = {composite}; WindowTitleFont = "Sans:bold:pixelsize={size}"; }}')
+                f'CompositeWindowPreviews = {composite}; WindowTitleFont = "Sans:bold:pixelsize={size}"; '
+                f'NewStyle = {style}; FTitleBack = {texture}; PTitleBack = {texture}; UTitleBack = {texture}; }}')
 
         set_title_font(10)
         try:
@@ -122,8 +126,6 @@ def main():
             xlib.XGetImage.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_int,
                                       ctypes.c_uint, ctypes.c_uint, ctypes.c_ulong, ctypes.c_int]
             xlib.XGetImage.restype = ctypes.c_void_p
-            xlib.XGetPixel.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int]
-            xlib.XGetPixel.restype = ctypes.c_ulong
             xlib.XDestroyImage.argtypes = [ctypes.c_void_p]
             xlib.XCloseDisplay.argtypes = [ctypes.c_void_p]
             xdisplay = xlib.XOpenDisplay(env["DISPLAY"].encode())
@@ -131,28 +133,62 @@ def main():
             f8 = str(xlib.XKeysymToKeycode(xdisplay, xlib.XStringToKeysym(b"F8")))
             tab = str(xlib.XKeysymToKeycode(xdisplay, xlib.XStringToKeysym(b"Tab")))
 
-            def close_buttons(window):
+            class XImage(ctypes.Structure):
+                _fields_ = [("width", ctypes.c_int), ("height", ctypes.c_int),
+                            ("xoffset", ctypes.c_int), ("format", ctypes.c_int),
+                            ("data", ctypes.c_void_p), ("byte_order", ctypes.c_int),
+                            ("bitmap_unit", ctypes.c_int), ("bitmap_bit_order", ctypes.c_int),
+                            ("bitmap_pad", ctypes.c_int), ("depth", ctypes.c_int),
+                            ("bytes_per_line", ctypes.c_int), ("bits_per_pixel", ctypes.c_int)]
+
+            def titlebars(window):
                 image = xlib.XGetImage(xdisplay, int(window), 0, 0, 800, 600, 0xffffffff, 2)
                 assert image
                 try:
-                    pixel = xlib.XGetPixel
-                    points = ((19, 0), (0, 19), (19, 19), (5, 5), (14, 5), (5, 14), (14, 14))
-                    return [(x + 10, y + 10) for y in range(580) for x in range(780)
-                            if pixel(image, x, y) == 0xffffff
-                            and pixel(image, x + 10, y + 2) == 0
-                            and all(pixel(image, x + dx, y + dy) == 0xffffff for dx, dy in points)]
+                    info = ctypes.cast(image, ctypes.POINTER(XImage)).contents
+                    assert info.bits_per_pixel == 32
+                    data = ctypes.string_at(info.data, info.bytes_per_line * info.height)
+                    rows = {}
+                    for y in range(info.height):
+                        columns = []
+                        for x in range(info.width):
+                            offset = y * info.bytes_per_line + x * 4
+                            value = int.from_bytes(data[offset:offset + 4],
+                                                   "little" if info.byte_order == 0 else "big")
+                            r, g, b = (value >> 16) & 255, (value >> 8) & 255, value & 255
+                            if 24 <= r <= 40 and 85 <= g <= 170 and abs(g - b) <= 3:
+                                columns.append(x)
+                        if len(columns) >= 10:
+                            rows[y] = columns
+
+                    def groups(values, gap=1):
+                        result = []
+                        for value in sorted(values):
+                            if not result or value > result[-1][-1] + gap:
+                                result.append([])
+                            result[-1].append(value)
+                        return result
+
+                    bars = []
+                    for row in groups(rows):
+                        if len(row) < 4:
+                            continue
+                        columns = set(x for y in row for x in rows[y])
+                        for col in groups(columns, 4):
+                            if len(col) >= 10:
+                                bars.append((col[0], row[0], col[-1], row[-1]))
+                    return sorted(bars, key=lambda bar: (bar[1], bar[0]))
                 finally:
                     xlib.XDestroyImage(image)
 
-            def title_height(window, button):
-                image = xlib.XGetImage(xdisplay, int(window), 0, 0, 800, 600, 0xffffffff, 2)
-                assert image
-                try:
-                    top = button[1] - 10
-                    return sum(any(xlib.XGetPixel(image, x, y) == 0xffffff for x in range(800))
-                               for y in range(max(0, top - 80), max(0, top - 7)))
-                finally:
-                    xlib.XDestroyImage(image)
+            def close_buttons(window):
+                return [(right - (bottom - top + 3) // 2, (top + bottom) // 2)
+                        for left, top, right, bottom in titlebars(window)]
+
+            def real_title_height(window):
+                extents = run("xprop", "-id", window, "_NET_FRAME_EXTENTS").split("=", 1)[1]
+                left, _, top, _ = (int(value) for value in extents.split(","))
+                return top - left
 
             def start_overview():
                 before = visible()
@@ -183,9 +219,12 @@ def main():
                     capture_output=True, text=True).stdout.splitlines()) == 2 else None),
                                    "client windows did not start")
                 run("xdotool", "windowactivate", "--sync", windows[0])
+                actual_small_title = real_title_height(windows[0])
                 overview = start_overview()
                 buttons = wait_for(lambda: (b if len(b := close_buttons(overview)) == 2 else None),
                                    "two overview close buttons missing")
+                for _, top, _, bottom in titlebars(overview):
+                    assert abs((bottom - top + 1) - actual_small_title) <= 4
                 click(buttons[0])
                 wait_for(lambda: requests.exists() and requests.read_text() == "1", "close request missing")
                 assert overview in visible() and len(close_buttons(overview)) == 2, "cancel removed a window"
@@ -194,7 +233,8 @@ def main():
                 remaining = wait_for(lambda: (b if len(b := close_buttons(overview)) == 1 else None),
                                      "overview did not reflow after close")
                 assert remaining != buttons, "remaining window did not move"
-                small_title = title_height(overview, remaining[0])
+                _, top, _, bottom = titlebars(overview)[0]
+                small_title = bottom - top + 1
                 assert small_title > 0, "overview title not drawn"
                 click(remaining[0])
                 wait_for(lambda: requests.read_text() == "3", "confirmation request missing")
@@ -210,11 +250,15 @@ def main():
                 set_title_font(20)
                 run("xdotool", "mousemove", "10", "10")
                 time.sleep(0.3)
+                surviving = run("xdotool", "search", "--onlyvisible", "--name", "overview-test-").strip()
+                actual_large_title = real_title_height(surviving)
                 overview = start_overview()
                 remaining = wait_for(lambda: (b if len(b := close_buttons(overview)) == 1 else None),
                                      "remaining window missing after cancellation")
-                large_title = title_height(overview, remaining[0])
+                _, top, _, bottom = titlebars(overview)[0]
+                large_title = bottom - top + 1
                 assert large_title > small_title + 3, (small_title, large_title)
+                assert abs(large_title - actual_large_title) <= 4, (large_title, actual_large_title)
                 click(remaining[0])
                 wait_for(lambda: client.poll() is not None, "last window did not close")
                 wait_for(lambda: overview not in visible(), "empty overview did not close")
