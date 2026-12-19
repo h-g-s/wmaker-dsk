@@ -418,10 +418,12 @@ h1 span {
   box-shadow: 0 8px 26px #173a3017;
 }
 
+.overview-showcase,
 .tool-gallery {
   padding-top: 20px;
 }
 
+.overview-showcase .section-heading,
 .tool-gallery .section-heading {
   margin-bottom: 30px;
 }
