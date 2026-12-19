@@ -54,7 +54,6 @@
 #define FRAME_GAP	3	/* distance between the selection frame and the thumbnail */
 #define ICON_SIZE	64	/* size of the icon drawn when there is no snapshot */
 #define DARKEN		90	/* wallpaper brightness, out of 256 */
-#define FONT_SIZE	18
 #define MAX_CACHED_HEADS	8
 #define PREPARE_DELAY	1500	/* ms to wait for the wallpaper to settle before caching it */
 #define HOVER_THRESHOLD	8	/* pointer motion that selects while cycling with the keyboard */
@@ -1101,7 +1100,7 @@ static Bool beginOverview(WScreen *scr)
 	memset(&ov, 0, sizeof(ov));
 	ov.scr = scr;
 	ov.rect = (WMRect){ { 0, 0 }, { scr->scr_width, scr->scr_height } };
-	ov.font = WMBoldSystemFontOfSize(scr->wmscreen, FONT_SIZE);
+	ov.font = WMBoldSystemFontOfSize(scr->wmscreen, WMAX(1, WMFontHeight(scr->title_font) * 6 / 5));
 	if (!ov.font)
 		return False;
 	ov.title_height = WMFontHeight(ov.font) + TITLE_GAP;

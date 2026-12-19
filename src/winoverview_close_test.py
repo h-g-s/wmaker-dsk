@@ -79,8 +79,14 @@ def main():
         root = Path(directory)
         (root / "Defaults").mkdir()
         composite = "NO" if os.environ.get("WM_TEST_NO_COMPOSITE") else "YES"
-        (root / "Defaults" / "WindowMaker").write_text(
-            f'{{ NoAnimations = YES; WindowOverviewKey = "Control+F8"; CompositeWindowPreviews = {composite}; }}')
+        defaults = root / "Defaults" / "WindowMaker"
+
+        def set_title_font(size):
+            defaults.write_text(
+                f'{{ NoAnimations = YES; WindowOverviewKey = "Control+F8"; '
+                f'CompositeWindowPreviews = {composite}; WindowTitleFont = "Sans:bold:pixelsize={size}"; }}')
+
+        set_title_font(10)
         try:
             server = subprocess.Popen(
                 ["Xvfb", "-displayfd", "1", "-screen", "0", "800x600x24", "-nolisten", "tcp"],
@@ -138,6 +144,16 @@ def main():
                 finally:
                     xlib.XDestroyImage(image)
 
+            def title_height(window, button):
+                image = xlib.XGetImage(xdisplay, int(window), 0, 0, 800, 600, 0xffffffff, 2)
+                assert image
+                try:
+                    top = button[1] - 10
+                    return sum(any(xlib.XGetPixel(image, x, y) == 0xffffff for x in range(800))
+                               for y in range(max(0, top - 80), max(0, top - 7)))
+                finally:
+                    xlib.XDestroyImage(image)
+
             def start_overview():
                 before = visible()
                 run("xdotool", "keydown", "ctrl", "key", f8, "keyup", "ctrl")
@@ -178,6 +194,8 @@ def main():
                 remaining = wait_for(lambda: (b if len(b := close_buttons(overview)) == 1 else None),
                                      "overview did not reflow after close")
                 assert remaining != buttons, "remaining window did not move"
+                small_title = title_height(overview, remaining[0])
+                assert small_title > 0, "overview title not drawn"
                 click(remaining[0])
                 wait_for(lambda: requests.read_text() == "3", "confirmation request missing")
                 dialog = wait_for(lambda: subprocess.run(
@@ -188,9 +206,15 @@ def main():
                 run("xdotool", "windowactivate", "--sync", dialog, "mousemove",
                     str(geometry[0] + geometry[2] // 2), str(geometry[1] + geometry[3] // 2), "click", "1")
                 wait_for(lambda: dialog not in visible(), "confirmation dialog could not be dismissed")
+                time.sleep(1.1)
+                set_title_font(20)
+                run("xdotool", "mousemove", "10", "10")
+                time.sleep(0.3)
                 overview = start_overview()
                 remaining = wait_for(lambda: (b if len(b := close_buttons(overview)) == 1 else None),
                                      "remaining window missing after cancellation")
+                large_title = title_height(overview, remaining[0])
+                assert large_title > small_title + 3, (small_title, large_title)
                 click(remaining[0])
                 wait_for(lambda: client.poll() is not None, "last window did not close")
                 wait_for(lambda: overview not in visible(), "empty overview did not close")
@@ -223,7 +247,7 @@ def main():
             stop(client)
             stop(manager)
             stop(server)
-    print(f"Window overview close, reflow, confirmation and cycling tests passed (Composite {composite})")
+    print(f"Window overview font scaling, close, reflow, confirmation and cycling tests passed (Composite {composite})")
     return 0
 
 
